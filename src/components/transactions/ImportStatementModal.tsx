@@ -16,7 +16,7 @@ import styles from "./ImportStatementModal.module.css";
 import { areFinanceResourcesReady, type FinanceResourceStatuses } from "@/lib/persistence/finance-resource-status";
 import { transactionAvailabilityCopy } from "./transactions-view-state";
 
-const MAX_STATEMENT_SIZE = 10 * 1024 * 1024;
+const MAX_STATEMENT_SIZE = 20 * 1024 * 1024;
 
 function normalizeImportedDescription(value: string) {
   return value.trim().toLocaleLowerCase().replace(/\s+/g, " ");
@@ -157,9 +157,16 @@ export function ImportStatementModal({ existingTransactions, resourceStatuses, o
       });
       setSelectedIds(initiallySelected);
       setStage("review");
-    } catch {
+    } catch (caught) {
       if (controller.signal.aborted) return;
-      setError(labels.analysisError);
+      const code = caught instanceof Error ? caught.message : "";
+      setError(
+        code === "password_protected_pdf" ? labels.pdfPassword
+        : code === "pdf_no_transactions" ? labels.pdfNoTransactions
+        : code === "pdf_too_many_pages" || code === "pdf_text_too_large" ? labels.pdfTooManyPages
+        : code === "unreadable_pdf" || code === "invalid_pdf" ? labels.pdfUnreadable
+        : labels.analysisError,
+      );
       setStage("select");
     } finally {
       if (inputRef.current) inputRef.current.value = "";

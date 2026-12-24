@@ -22,28 +22,56 @@ const MONTHS: Record<string, number> = {
 
 const DATE_PATTERNS: Array<{ regex: RegExp; parse: (m: RegExpMatchArray) => [number, number, number] | null }> = [
   { // 2026-01-03
-    regex: /^(\d{4})-(\d{1,2})-(\d{1,2})\b/,
+    regex: /\b(\d{4})-(\d{1,2})-(\d{1,2})\b/,
     parse: (m) => [Number(m[1]), Number(m[2]), Number(m[3])],
   },
   { // 03/01/2026 or 03-01-26 (day first, Ireland/EU)
-    regex: /^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})\b/,
+    regex: /\b(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})\b/,
     parse: (m) => [m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]), Number(m[2]), Number(m[1])],
   },
   { // 3 Jan 2026 / 03 January 26
-    regex: /^(\d{1,2})\s+([A-Za-z]{3,9})\.?\s+(\d{2,4})\b/,
+    regex: /\b(\d{1,2})\s+([A-Za-z]{3,9})\.?\s+(\d{2,4})\b/,
     parse: (m) => {
       const month = MONTHS[m[2].slice(0, 4).toLowerCase()] ?? MONTHS[m[2].slice(0, 3).toLowerCase()];
       return month ? [m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]), month, Number(m[1])] : null;
     },
   },
   { // Jan 3, 2026
-    regex: /^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})\b/,
+    regex: /\b([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})\b/,
     parse: (m) => {
       const month = MONTHS[m[1].slice(0, 4).toLowerCase()] ?? MONTHS[m[1].slice(0, 3).toLowerCase()];
       return month ? [Number(m[3]), month, Number(m[2])] : null;
     },
   },
+  { // 03/01 or 03-01 (no year — common on Irish bank statements)
+    regex: /\b(\d{1,2})[/-](\d{1,2})\b(?!\s*[/-]\s*\d)/,
+    parse: (m) => [inferYear(Number(m[2]), Number(m[1])), Number(m[2]), Number(m[1])],
+  },
+  { // 3 Jan (no year)
+    regex: /\b(\d{1,2})\s+([A-Za-z]{3,9})\.?\b(?!\s+\d{2,4}\b)/,
+    parse: (m) => {
+      const month = MONTHS[m[2].slice(0, 4).toLowerCase()] ?? MONTHS[m[2].slice(0, 3).toLowerCase()];
+      return month ? [inferYear(month, Number(m[1])), month, Number(m[1])] : null;
+    },
+  },
+  { // Jan 3 (no year)
+    regex: /\b([A-Za-z]{3,9})\.?\s+(\d{1,2})\b(?!\s*,?\s*\d{4}\b)/,
+    parse: (m) => {
+      const month = MONTHS[m[1].slice(0, 4).toLowerCase()] ?? MONTHS[m[1].slice(0, 3).toLowerCase()];
+      return month ? [inferYear(month, Number(m[2])), month, Number(m[2])] : null;
+    },
+  },
 ];
+
+function inferYear(month: number, day: number): number {
+  const now = new Date();
+  const candidate = new Date(Date.UTC(now.getUTCFullYear(), month - 1, day));
+  // A statement row cannot be in the future: a December row read in
+  // January belongs to the previous year.
+  return candidate.getTime() > now.getTime() + 24 * 60 * 60 * 1000
+    ? now.getUTCFullYear() - 1
+    : now.getUTCFullYear();
+}
 
 const AMOUNT_REGEX = /\(?-?\s*[€£$]?\s*\d{1,3}(?:[.,\s]\d{3})*(?:[.,]\d{2})\)?\s*(?:CR|DR)?|\(?-?\s*[€£$]?\s*\d+(?:[.,]\d{2})\)?\s*(?:CR|DR)?/gi;
 
@@ -85,6 +113,7 @@ function toISO([year, month, day]: [number, number, number]): string | null {
 export function parsePdfStatementLines(lines: string[]): ImportedTransactionDraft[] {
   const drafts: ImportedTransactionDraft[] = [];
   let previousBalance: number | null = null;
+  let pending: { dateISO: string; description: string } | null = null;
 
   for (const rawLine of lines) {
     const line = rawLine.replace(/\s+/g, " ").trim();
@@ -103,15 +132,29 @@ export function parsePdfStatementLines(lines: string[]): ImportedTransactionDraf
       const parsed = parse(match);
       if (!parsed) continue;
       dateISO = toISO(parsed);
-      rest = line.slice(match[0].length).trim();
+      const at = match.index ?? 0;
+      rest = `${line.slice(0, at)} ${line.slice(at + match[0].length)}`.replace(/\s+/g, " ").trim();
       break;
     }
-    if (!dateISO) continue;
-
     const amountMatches = [...rest.matchAll(AMOUNT_REGEX)]
       .map((match) => ({ token: match[0], index: match.index ?? 0, ...parseAmountToken(match[0]) }))
       .filter((item) => Number.isFinite(item.value) && item.value > 0);
-    if (amountMatches.length === 0) continue;
+    if (!dateISO && pending && amountMatches.length > 0) {
+      // Date/description on one line, amount on the next (some bank layouts).
+      dateISO = pending.dateISO;
+      rest = pending.description ? `${pending.description} ${rest}` : rest;
+      pending = null;
+      const shifted = [...rest.matchAll(AMOUNT_REGEX)]
+        .map((match) => ({ token: match[0], index: match.index ?? 0, ...parseAmountToken(match[0]) }))
+        .filter((item) => Number.isFinite(item.value) && item.value > 0);
+      amountMatches.splice(0, amountMatches.length, ...shifted);
+    }
+    if (!dateISO) { pending = null; continue; }
+    if (amountMatches.length === 0) {
+      pending = { dateISO, description: rest };
+      continue;
+    }
+    pending = null;
 
     // With two amounts the last one is the running balance; the balance
     // movement tells us the direction more reliably than any keyword.

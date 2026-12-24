@@ -48,3 +48,21 @@ test("PDF statement: headers, footers and noise are ignored; EU amounts parse", 
   assert.equal(drafts[0].amount, 82.45);
   assert.equal(drafts[0].dateISO, "2026-12-10");
 });
+
+test("dates without year and split date/amount lines are recognized", () => {
+  const year = new Date().getUTCFullYear();
+  const drafts = parsePdfStatementLines([
+    "03/01 TESCO STORES 45.20",
+    "05 Jan LEAP CARD 2.00",
+    "07/01",
+    "VODAFONE BROADBAND 35.00",
+    "Salary ACME LTD 10/01 2,500.00 CR",
+  ]);
+  assert.equal(drafts.length, 4);
+  assert.equal(drafts[0].dateISO, `${year}-01-03`);
+  assert.equal(drafts[1].dateISO, `${year}-01-05`);
+  assert.equal(drafts[2].dateISO, `${year}-01-07`);
+  assert.match(drafts[2].description, /VODAFONE/);
+  assert.equal(drafts[3].type, "income");
+  assert.equal(drafts[3].amount, 2500);
+});
