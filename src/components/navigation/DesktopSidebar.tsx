@@ -125,7 +125,9 @@ export default function DesktopSidebar() {
     };
   }, [mobileOpen, closeMobile]);
 
-  if (!isPrivateRoute(pathname) && pathname !== "/help") return null;
+  const demoMode = pathname === "/demo" || pathname.startsWith("/demo/");
+  if (!isPrivateRoute(pathname) && pathname !== "/help" && !demoMode) return null;
+  const demoHref = (href: string) => href === "/dashboard" ? "/demo" : `/demo${href}`;
 
   const toggle = {
     en: ["Expand menu", "Collapse menu"], pt: ["Expandir menu", "Recolher menu"],
@@ -155,19 +157,21 @@ export default function DesktopSidebar() {
         {...tooltipProps(toggle[0])} className="floating-sidebar__toggle floating-sidebar__desktop-toggle">
         <PanelLeft size={24} strokeWidth={1.8} aria-hidden="true" />{expanded && <span>{toggle[1]}</span>}
       </button>}
-      {navigationItems.map((item) => <Link key={item.href} href={item.href} onClick={close}
-        className="floating-sidebar__item" aria-current={isNavigationActive(pathname, item.href) ? "page" : undefined}
+      {navigationItems.map((item) => <Link key={item.href} href={demoMode ? demoHref(item.href) : item.href} onClick={close}
+        className="floating-sidebar__item" aria-current={(demoMode ? pathname === demoHref(item.href) : isNavigationActive(pathname, item.href)) ? "page" : undefined}
         aria-label={t[item.label]} {...tooltipProps(t[item.label])}>
         <Icon name={item.icon} />{open && <span>{t[item.label]}</span>}
       </Link>)}
-      <Link href="/help" onClick={close} className="floating-sidebar__item" aria-current={isNavigationActive(pathname, "/help") ? "page" : undefined} aria-label={t.help} {...tooltipProps(t.help)}>
+      <Link href={demoMode ? "/demo/help" : "/help"} onClick={close} className="floating-sidebar__item" aria-current={isNavigationActive(pathname, demoMode ? "/demo/help" : "/help") ? "page" : undefined} aria-label={t.help} {...tooltipProps(t.help)}>
         <Icon name="help" />{open && <span>{t.help}</span>}
       </Link>
-      <form action={signOut} className="floating-sidebar__logout">
+      {demoMode ? <Link href="/" onClick={close} className="floating-sidebar__item" aria-label="Exit demo" {...tooltipProps("Exit demo")}>
+          <Icon name="logout" />{open && <span>Exit demo</span>}
+        </Link> : <form action={signOut} className="floating-sidebar__logout">
         <button type="submit" className="floating-sidebar__item" aria-label={t.logout} {...tooltipProps(t.logout)}>
           <Icon name="logout" />{open && <span>{t.logout}</span>}
         </button>
-      </form>
+      </form>}
     </nav>;
   };
 

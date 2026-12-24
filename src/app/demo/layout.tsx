@@ -1,12 +1,22 @@
-import type { Metadata } from "next";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
-export const metadata: Metadata = {
-  title: "MoneyPilot — Live Demo",
-  description:
-    "Try MoneyPilot with fictional data. No account, no database: everything runs locally in your browser.",
-};
+import { DemoProviders } from "@/components/demo/DemoProviders";
 
+import "./demo.css";
+
+/**
+ * The demo renders the exact same app shell, sidebar and screens as the
+ * authenticated MoneyPilot — only the data layer is local and fictional,
+ * so visitors explore the real design without a login or database.
+ */
 export default function DemoLayout({ children }: { children: ReactNode }) {
-  return children;
+  return (
+    <DemoProviders>
+      {children}
+      <Link href="/" className="demo-exit-pill" title="Demo with fictional data — continue to the presentation screen">
+        Live demo · Continue →
+      </Link>
+    </DemoProviders>
+  );
 }

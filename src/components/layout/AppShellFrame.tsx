@@ -17,9 +17,9 @@ export function AppShellFrame({ sidebar, children }: { sidebar: ReactNode; child
   const compositionWidth = sidebarWidth + NAVIGATION_GAP + PANEL_WIDTH;
   // Reserve the widest composition so toggling never changes vertical scale or scroll.
   const designWidth = Math.max(DESIGN_WIDTH, compositionWidth + SAFE_MARGIN * 2);
-  const shellSize = pathname === "/" || pathname.startsWith("/auth") || pathname === "/demo" || pathname.startsWith("/demo/") ? "public" : "app";
-  const fitsDashboard = pathname === "/dashboard";
-  const matchesDashboardFrame = ["/transactions", "/budgets", "/goals", "/investments", "/insights", "/settings", "/help"].some(route => pathname === route || pathname.startsWith(`${route}/`));
+  const shellSize = pathname === "/" || pathname.startsWith("/auth") ? "public" : "app";
+  const fitsDashboard = pathname === "/dashboard" || pathname === "/demo";
+  const matchesDashboardFrame = ["/transactions", "/budgets", "/goals", "/investments", "/insights", "/settings", "/help", "/demo/transactions", "/demo/budgets", "/demo/goals", "/demo/investments", "/demo/insights", "/demo/settings", "/demo/categories", "/demo/help"].some(route => pathname === route || pathname.startsWith(`${route}/`));
   const viewportRef = useRef<HTMLDivElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState({ scale: 1, height: DESIGN_HEIGHT });
@@ -51,7 +51,7 @@ export function AppShellFrame({ sidebar, children }: { sidebar: ReactNode; child
   const stageStyle = { width: designWidth * stage.scale, height: stage.height * stage.scale };
   const viewportStyle = { "--shell-scale": stage.scale, "--shell-sidebar-width": `${sidebarWidth}px`, "--shell-design-width": `${designWidth}px` } as CSSProperties;
 
-  return <div ref={viewportRef} tabIndex={-1} data-shell-viewport="true" data-shell-size={shellSize} data-dashboard-fit={fitsDashboard || undefined} data-help-theme={pathname === "/help" || undefined} data-settings-theme={pathname === "/settings" || undefined} style={viewportStyle}>
+  return <div ref={viewportRef} tabIndex={-1} data-shell-viewport="true" data-shell-size={shellSize} data-dashboard-fit={fitsDashboard || undefined} data-help-theme={pathname === "/help" || pathname === "/demo/help" || undefined} data-settings-theme={pathname === "/settings" || pathname === "/demo/settings" || undefined} style={viewportStyle}>
     {fitsDashboard ? (
       <div data-shell-stage data-dashboard-stage style={stageStyle}>{shell}</div>
     ) : shellSize === "app" ? (
