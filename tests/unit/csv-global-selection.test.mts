@@ -58,6 +58,7 @@ function setup(invalid = false) {
     if (id === "./csv-import") return require("../../src/components/transactions/csv-import.ts");
     if (id.includes("financial-input-adapters")) return {};
     if (id === "./csv-analysis") return {};
+    if (id === "./pdf-statement") return {};
     if (id.endsWith(".css")) return { default: new Proxy({}, { get: (_, key) => key }) };
     return require(id);
   } });

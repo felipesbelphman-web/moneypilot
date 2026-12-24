@@ -154,8 +154,6 @@ export function parsePdfStatementLines(lines: string[]): ImportedTransactionDraf
   return drafts;
 }
 
-type PdfTextItem = { str: string; transform: number[] };
-
 /** Extracts text lines from a PDF entirely on the user's device. */
 export async function analysePdfFile(
   file: File,
@@ -163,35 +161,14 @@ export async function analysePdfFile(
   onProgress: (step: number) => void,
 ): Promise<ImportedTransactionDraft[]> {
   onProgress(1);
-  const pdfjs = await import("pdfjs-dist");
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-    "pdfjs-dist/build/pdf.worker.min.mjs",
-    import.meta.url,
-  ).toString();
-  const data = await file.arrayBuffer();
+  const { extractPdfText } = await import("@/components/statements/pdf-text-extractor");
   if (signal.aborted) throw new DOMException("Aborted", "AbortError");
   onProgress(2);
-  const document = await pdfjs.getDocument({ data }).promise;
-  const lines: string[] = [];
-  for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
-    if (signal.aborted) throw new DOMException("Aborted", "AbortError");
-    const page = await document.getPage(pageNumber);
-    const content = await page.getTextContent();
-    const rows = new Map<number, Array<{ x: number; text: string }>>();
-    for (const item of content.items as PdfTextItem[]) {
-      if (!("str" in item) || !item.str.trim()) continue;
-      const y = Math.round(item.transform[5]);
-      const row = rows.get(y) ?? [];
-      row.push({ x: item.transform[4], text: item.str });
-      rows.set(y, row);
-    }
-    [...rows.entries()]
-      .sort((a, b) => b[0] - a[0])
-      .forEach(([, parts]) => lines.push(parts.sort((a, b) => a.x - b.x).map((part) => part.text).join(" ")));
-    onProgress(2 + Math.min(2, Math.round((pageNumber / document.numPages) * 2)));
-  }
+  const pages = await extractPdfText(file);
+  if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+  onProgress(4);
+  const drafts = parsePdfStatementLines(pages.flatMap((page) => page.lines));
   onProgress(5);
-  const drafts = parsePdfStatementLines(lines);
   if (drafts.length === 0) throw new Error("pdf_no_transactions");
   return drafts;
 }
