@@ -263,13 +263,22 @@ export function DemoProviders({ children }: { children: ReactNode }) {
       return created;
     },
     importTransactions: async (inputs) => {
-      const created = inputs.map((input) => ({
-        ...input,
-        classification: {
-          kind: "legacy" as const, categoryId: null, categoryNameSnapshot: input.category,
-          categoryColorSnapshot: input.categoryColor, normalizedCategorySnapshot: input.category.toLowerCase(),
-        },
-      }));
+      const created = inputs.map((input) => {
+        if ("categoryWrite" in input) {
+          const { categoryWrite, ...fields } = input;
+          return { ...fields, ...classify(categoryWrite) };
+        }
+        const { category, categoryColor, ...fields } = input;
+        return {
+          ...fields,
+          category,
+          categoryColor,
+          classification: {
+            kind: "legacy" as const, categoryId: null, categoryNameSnapshot: category,
+            categoryColorSnapshot: categoryColor, normalizedCategorySnapshot: category.toLowerCase(),
+          },
+        };
+      });
       setTransactions((previous) => [...created, ...previous]);
       return created;
     },

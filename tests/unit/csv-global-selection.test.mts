@@ -56,6 +56,7 @@ function setup(invalid = false) {
     if (id.includes("finance-resource-status")) return require("../../src/lib/persistence/finance-resource-status.ts");
     if (id === "./transactions-view-state") return require("../../src/components/transactions/transactions-view-state.ts");
     if (id === "./csv-import") return require("../../src/components/transactions/csv-import.ts");
+    if (id === "./import-planning") return require("../../src/components/transactions/import-planning.ts");
     if (id.includes("financial-input-adapters")) return {};
     if (id === "./csv-analysis") return {};
     if (id === "./pdf-statement") return {};

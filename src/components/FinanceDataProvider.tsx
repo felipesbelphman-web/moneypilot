@@ -86,7 +86,7 @@ export type FinanceDataContextValue = {
   saveAccountBalanceSettings: (settings: AccountBalanceSettingsInput) => Promise<AccountBalanceSettings>;
   createTransaction: (transaction: LegacyTransactionCreateInput) => Promise<Transaction>;
   createClassifiedTransaction: (transaction: TransactionCreateInput) => Promise<Transaction>;
-  importTransactions: (transactions: LegacyTransactionCreateInput[]) => Promise<Transaction[]>;
+  importTransactions: (transactions: Array<TransactionCreateInput | LegacyTransactionCreateInput>) => Promise<Transaction[]>;
   updateTransaction: (transaction: TransactionUpdateInput) => Promise<Transaction>;
   linkTransactionCategory: (transactionId: string, category: Extract<TransactionCategoryWrite, { kind: "linked" }>) => Promise<Transaction>;
   unlinkTransactionCategory: (transactionId: string) => Promise<Transaction>;
@@ -249,12 +249,12 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     categoryWrite: { kind: "legacy", categoryName: transaction.category, categoryColor: transaction.categoryColor },
   }), [createClassifiedTransaction]);
 
-  const importTransactions = useCallback((transactions: LegacyTransactionCreateInput[]) => runTransactionMutation(
+  const importTransactions = useCallback((transactions: Array<TransactionCreateInput | LegacyTransactionCreateInput>) => runTransactionMutation(
     "importTransactions",
     `batch:import:${Date.now()}`,
     null,
     transactions.map(item => item.dateISO),
-    (userId) => repository.createTransactions(userId, transactions.map((transaction) => ({ ...transaction, categoryWrite: { kind: "legacy", categoryName: transaction.category, categoryColor: transaction.categoryColor } }))),
+    (userId) => repository.createTransactions(userId, transactions.map((transaction): TransactionCreateInput => "categoryWrite" in transaction ? transaction : { ...transaction, categoryWrite: { kind: "legacy", categoryName: transaction.category, categoryColor: transaction.categoryColor } })),
     (confirmed) => confirmed.map(item => item.dateISO),
     (confirmed) => setTransactions((current) => [...confirmed, ...current]),
   ), [repository, runTransactionMutation, setTransactions]);

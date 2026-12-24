@@ -90,7 +90,7 @@ function TransactionsPageContent({ initialMonth, currentMonth, openStatementImpo
   const { language } = useLanguage();
   const t = translations[language].appTransactions;
   const months = translations[language].financialFlow.months;
-  const { getTransactionPeriodState, ensureTransactionPeriod, transactions, goals, activeCategories, resourceStatuses, mutationState, createClassifiedTransaction, importTransactions, updateTransaction, linkTransactionCategory, unlinkTransactionCategory, deleteTransaction } = useFinanceData();
+  const { getTransactionPeriodState, ensureTransactionPeriod, transactions, goals, categories, activeCategories, resourceStatuses, mutationState, createClassifiedTransaction, createCategory, restoreCategory, importTransactions, updateTransaction, linkTransactionCategory, unlinkTransactionCategory, deleteTransaction } = useFinanceData();
   const latestCatalogue = useRef({ resourceStatuses, activeCategories });
   useLayoutEffect(() => { latestCatalogue.current = { resourceStatuses, activeCategories }; }, [resourceStatuses, activeCategories]);
   const { transactionsReady } = getTransactionsAvailability(resourceStatuses);
@@ -285,7 +285,7 @@ function TransactionsPageContent({ initialMonth, currentMonth, openStatementImpo
 
             {transactionModal && <TransactionModal transaction={transactionModal.mode === "edit" ? transactionModal.transaction : undefined} categories={activeCategories} resourceStatuses={resourceStatuses} focusCategory={transactionModal.mode === "edit" && transactionModal.focusCategory} saving={transactionModal.mode === "edit" ? isUpdating : isCreating} onSubmit={(input) => transactionModal.mode === "edit" ? saveTransaction(transactionModal.transaction, input) : addTransaction(input)} onClose={() => setTransactionModal(null)} />}
             {transactionToDelete && <DeleteTransactionModal transaction={transactionToDelete} saving={isDeleting} onCancel={() => setTransactionToDelete(null)} onDelete={() => removeTransaction(transactionToDelete.id)} />}
-            {importOpen && <ImportStatementModal existingTransactions={transactions} resourceStatuses={resourceStatuses} onImport={importTransactions} onClose={() => setImportOpen(false)} />}
+            {importOpen && <ImportStatementModal existingTransactions={transactions} categories={categories} resourceStatuses={resourceStatuses} onImport={importTransactions} onCreateCategory={createCategory} onRestoreCategory={restoreCategory} onClose={() => setImportOpen(false)} />}
             {toast && <DashboardToast toast={toast} onClose={() => setToast(null)} />}
           </main>
       </div>
