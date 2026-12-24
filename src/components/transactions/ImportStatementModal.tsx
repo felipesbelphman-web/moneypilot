@@ -7,7 +7,9 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { translations } from "@/i18n/translations";
 import { getCsvImportCopy, csvImportLabels } from "@/i18n/csv-import-copy";
 import { validateImportedDraft, type ImportedTransactionDraft } from "./csv-import";
-import type { Transaction, TransactionType, LegacyTransactionCreateInput } from "./transaction-model";
+import type { Transaction, TransactionType, TransactionCreateInput } from "./transaction-model";
+import { findDuplicateDraftIds, importedCategoryPlanKey, linkedCategoryWrite, planImportedCategories } from "./import-planning";
+import type { Category, CategoryCreateInput } from "@/lib/domain/category";
 import { parseCsvEditableAmountText } from "@/lib/domain/financial-input-adapters";
 import { analyseCsvFile } from "./csv-analysis";
 import { analysePdfFile } from "./pdf-statement";
@@ -18,16 +20,7 @@ import { transactionAvailabilityCopy } from "./transactions-view-state";
 
 const MAX_STATEMENT_SIZE = 20 * 1024 * 1024;
 
-function normalizeImportedDescription(value: string) {
-  return value.trim().toLocaleLowerCase().replace(/\s+/g, " ");
-}
-
-function importSignature(item: Pick<Transaction, "dateISO" | "description" | "type" | "amount"> | ImportedTransactionDraft) {
-  if (!item.dateISO || !item.description.trim() || !item.type || item.amount === null || item.amount <= 0) return null;
-  return `${item.dateISO}|${normalizeImportedDescription(item.description)}|${item.type}|${item.amount.toFixed(2)}`;
-}
-
-export function ImportStatementModal({ existingTransactions, resourceStatuses, onImport, onClose }: { existingTransactions: Transaction[]; resourceStatuses: FinanceResourceStatuses; onImport: (transactions: LegacyTransactionCreateInput[]) => Promise<Transaction[]>; onClose: () => void }) {
+export function ImportStatementModal({ existingTransactions, categories = [], resourceStatuses, onImport, onCreateCategory, onRestoreCategory, onClose }: { existingTransactions: Transaction[]; categories?: Category[]; resourceStatuses: FinanceResourceStatuses; onImport: (transactions: TransactionCreateInput[]) => Promise<Transaction[]>; onCreateCategory?: (input: Omit<CategoryCreateInput, "id" | "userId">) => Promise<Category>; onRestoreCategory?: (categoryId: string) => Promise<Category>; onClose: () => void }) {
   const { language } = useLanguage();
   const { formatMoney: money } = useCurrency();
   const labels = csvImportLabels[language];
@@ -93,15 +86,7 @@ export function ImportStatementModal({ existingTransactions, resourceStatuses, o
   const { copy, reviewCopy, analysisCopy, csvText } = getCsvImportCopy(language);
   const duplicateIds = useMemo(() => {
     if (!areFinanceResourcesReady(resourceStatuses, ["transactions"])) return null;
-    const known = new Set(existingTransactions.map(importSignature).filter((signature): signature is string => Boolean(signature)));
-    const duplicates = new Set<string>();
-    drafts.forEach((draft) => {
-      const signature = importSignature(draft);
-      if (!signature) return;
-      if (known.has(signature)) duplicates.add(draft.id);
-      else known.add(signature);
-    });
-    return duplicates;
+    return findDuplicateDraftIds(existingTransactions, drafts);
   }, [drafts, existingTransactions, resourceStatuses]);
   const invalidCount = drafts.filter((draft) => draft.errors.length > 0).length;
   const selectedDrafts = historyReady && selectionCurrent ? drafts.filter((draft) => selectedIds.has(draft.id) && draft.errors.length === 0) : [];
@@ -148,12 +133,10 @@ export function ImportStatementModal({ existingTransactions, resourceStatuses, o
       setDetectedLines(parsed.length);
       setDrafts(parsed);
       if (!hasCurrentHistory()) { setSelectedIds(new Set()); setStage("review"); return; }
-      const known = new Set(existingTransactions.map(importSignature).filter((signature): signature is string => Boolean(signature)));
+      const parsedDuplicates = findDuplicateDraftIds(existingTransactions, parsed);
       const initiallySelected = new Set<string>();
       parsed.forEach((draft) => {
-        const signature = importSignature(draft);
-        if (draft.errors.length === 0 && signature && !known.has(signature)) initiallySelected.add(draft.id);
-        if (signature) known.add(signature);
+        if (draft.errors.length === 0 && !parsedDuplicates.has(draft.id)) initiallySelected.add(draft.id);
       });
       setSelectedIds(initiallySelected);
       setStage("review");
@@ -183,14 +166,7 @@ export function ImportStatementModal({ existingTransactions, resourceStatuses, o
       return { ...edited, errors: editedErrors };
     }));
     if (!hasCurrentHistory()) { setSelectedIds(new Set()); return; }
-    const known = new Set(existingTransactions.map(importSignature).filter((signature): signature is string => Boolean(signature)));
-    let editedIsDuplicate = false;
-    drafts.map((draft) => draft.id === id ? edited : draft).forEach((draft) => {
-      const signature = importSignature(draft);
-      if (!signature) return;
-      if (known.has(signature) && draft.id === id) editedIsDuplicate = true;
-      else known.add(signature);
-    });
+    const editedIsDuplicate = findDuplicateDraftIds(existingTransactions, drafts.map((draft) => draft.id === id ? edited : draft)).has(id);
     const shouldSelect = editedErrors.length === 0 && !editedIsDuplicate;
     setSelectedIds((current) => { const next = new Set(current); if (shouldSelect) next.add(id); else next.delete(id); return next; });
   }
@@ -201,12 +177,52 @@ export function ImportStatementModal({ existingTransactions, resourceStatuses, o
     setIsImporting(true);
     setError("");
     try {
-      const imported = selectedDrafts.flatMap((draft): LegacyTransactionCreateInput[] => {
+      // Resolve imported category names to real categories when the
+      // catalogue is available: reuse exact/alias matches and create the
+      // missing ones once, so budgets and the Categories screen see the
+      // imported rows. If the catalogue failed to load, keep the previous
+      // legacy-name behaviour instead of blocking the import.
+      const categoriesReady = areFinanceResourcesReady(resourceStatuses, ["categories"]);
+      const categoryPlans = categoriesReady
+        ? planImportedCategories(selectedDrafts.flatMap((draft) => draft.type ? [{ name: draft.category, type: draft.type }] : []), categories)
+        : null;
+      const resolvedCategories = new Map<string, Category>();
+      if (categoryPlans) {
+        for (const [key, plan] of categoryPlans) {
+          if (plan.kind === "existing") resolvedCategories.set(key, plan.category);
+          else if (plan.kind === "restore" && onRestoreCategory && ![...resolvedCategories.values()].some((category) => category.id === plan.category.id)) {
+            resolvedCategories.set(key, await onRestoreCategory(plan.category.id));
+          } else if (plan.kind === "create" && onCreateCategory && ![...resolvedCategories.values()].some((category) => category.name === plan.input.name && category.type === plan.input.type)) {
+            resolvedCategories.set(key, await onCreateCategory(plan.input));
+          }
+        }
+        // Restore plans shared through aliases resolve to the restored row.
+        for (const [key, plan] of categoryPlans) {
+          if (plan.kind === "restore" && !resolvedCategories.has(key)) {
+            const restored = [...resolvedCategories.values()].find((category) => category.id === plan.category.id);
+            if (restored) resolvedCategories.set(key, restored);
+          }
+        }
+        // Alias plans that shared one creation resolve to the created row.
+        for (const [key, plan] of categoryPlans) {
+          if (plan.kind === "create" && !resolvedCategories.has(key)) {
+            const created = [...resolvedCategories.values()].find((category) => category.name === plan.input.name && category.type === plan.input.type);
+            if (created) resolvedCategories.set(key, created);
+          }
+        }
+      }
+      const imported = selectedDrafts.flatMap((draft): TransactionCreateInput[] => {
         if (!draft.dateISO || !draft.type || draft.amount === null) return [];
-        const category = draft.category.trim() || "Sem categoria";
-        const knownCategory = existingTransactions.find((transaction) => transaction.category !== null && normalizeImportedDescription(transaction.category) === normalizeImportedDescription(category));
+        const categoryName = draft.category.trim() || "Sem categoria";
+        const plan = categoryPlans?.get(importedCategoryPlanKey(draft.category, draft.type));
+        const resolved = resolvedCategories.get(importedCategoryPlanKey(draft.category, draft.type));
+        const categoryWrite = plan?.kind === "uncategorized"
+          ? { kind: "uncategorized" as const }
+          : resolved
+            ? linkedCategoryWrite(resolved)
+            : { kind: "legacy" as const, categoryName, categoryColor: "#64707D" };
         const [year, month, day] = draft.dateISO.split("-").map(Number);
-        return [{ id: crypto.randomUUID(), description: draft.description.trim(), category, categoryColor: knownCategory?.categoryColor ?? "#64707D", payment: reviewCopy.notSpecified, date: `${day} ${months[month - 1]} ${year}`, dateISO: draft.dateISO, origin: reviewCopy.importedOrigin, type: draft.type, amount: draft.amount }];
+        return [{ id: crypto.randomUUID(), description: draft.description.trim(), categoryWrite, payment: reviewCopy.notSpecified, date: `${day} ${months[month - 1]} ${year}`, dateISO: draft.dateISO, origin: reviewCopy.importedOrigin, type: draft.type, amount: draft.amount }];
       });
 
       const saved = await onImport(imported);
