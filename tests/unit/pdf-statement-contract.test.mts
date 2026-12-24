@@ -4,7 +4,7 @@ import { test } from "node:test";
 const { derivePdfStatementDrafts, PDF_STATEMENT_LIMITS } = await import("../../src/components/statements/pdf-statement-contract.ts");
 
 test("PDF limits bound untrusted document work", () => {
-  assert.deepEqual(PDF_STATEMENT_LIMITS, { maxFileBytes: 10 * 1024 * 1024, maxPages: 50, maxTextCharacters: 250_000 });
+  assert.deepEqual(PDF_STATEMENT_LIMITS, { maxFileBytes: 20 * 1024 * 1024, maxPages: 50, maxTextCharacters: 250_000 });
 });
 
 test("known debit and credit markers produce review-only candidates", () => {

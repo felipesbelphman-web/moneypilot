@@ -1,7 +1,7 @@
 import { parseImportedAmount, parseImportedDate } from "../transactions/csv-import.ts";
 
 export const PDF_STATEMENT_LIMITS = {
-  maxFileBytes: 10 * 1024 * 1024,
+  maxFileBytes: 20 * 1024 * 1024,
   maxPages: 50,
   maxTextCharacters: 250_000,
 } as const;
