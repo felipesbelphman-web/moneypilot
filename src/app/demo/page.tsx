@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   createDemoState,
@@ -76,6 +76,45 @@ const copy = {
 
 type Lang = keyof typeof copy;
 
+/**
+ * Counts from the previously shown value to the new target (from 0 on first
+ * mount), easing out like the landing-page cards. Instant when the user
+ * prefers reduced motion.
+ */
+function useAnimatedNumber(target: number, duration = 1100): number {
+  const [value, setValue] = useState(0);
+  const shownRef = useRef(0);
+
+  useEffect(() => {
+    const from = shownRef.current;
+    if (from === target) return;
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const frame = requestAnimationFrame(() => {
+        shownRef.current = target;
+        setValue(target);
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+
+    let frame = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const current = from + (target - from) * eased;
+      shownRef.current = current;
+      setValue(current);
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [target, duration]);
+
+  return value;
+}
+
+
 export default function DemoPage() {
   const [lang, setLang] = useState<Lang>("en");
   const [state, setState] = useState<DemoState>(() => createDemoState());
@@ -109,6 +148,10 @@ export default function DemoPage() {
   }, [state]);
 
   const summary = useMemo(() => summarizeDemo(state), [state]);
+  const animatedBalance = useAnimatedNumber(summary.balance);
+  const animatedIncome = useAnimatedNumber(summary.income);
+  const animatedExpenses = useAnimatedNumber(summary.expenses);
+  const animatedKept = useAnimatedNumber(summary.savingsRate * 100);
   const maxSpent = Math.max(1, ...summary.spentByCategory.map((item) => item.spent));
   const visible = state.transactions
     .filter((item) =>
@@ -171,16 +214,16 @@ export default function DemoPage() {
       <section className="demo-cards" aria-label="Summary">
         <article className="demo-card demo-card--balance">
           <span>{t.balance}</span>
-          <strong>{formatEuro(summary.balance, locale)}</strong>
-          <small>{Math.round(summary.savingsRate * 100)}% {t.kept}</small>
+          <strong>{formatEuro(animatedBalance, locale)}</strong>
+          <small>{Math.round(animatedKept)}% {t.kept}</small>
         </article>
         <article className="demo-card">
           <span>{t.income}</span>
-          <strong className="is-income">{formatEuro(summary.income, locale)}</strong>
+          <strong className="is-income">{formatEuro(animatedIncome, locale)}</strong>
         </article>
         <article className="demo-card">
           <span>{t.expenses}</span>
-          <strong className="is-expense">{formatEuro(summary.expenses, locale)}</strong>
+          <strong className="is-expense">{formatEuro(animatedExpenses, locale)}</strong>
         </article>
       </section>
 
