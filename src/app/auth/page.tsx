@@ -6,7 +6,7 @@ import MobileScaleCanvas from "@/components/MobileScaleCanvas";
 import MoneyPilotMobileAuth from "@/components/MoneyPilotMobileAuth";
 import { useLanguage } from "@/components/LanguageProvider";
 import { translations } from "@/i18n/translations";
-import { signIn, signUp } from "./actions";
+import { requestPasswordReset, signIn, signUp, updatePassword } from "./actions";
 
 type AuthMode =
   | "signup"
@@ -364,10 +364,10 @@ const passwordStrength =
                         </>
                       )}
 
-                                    {!isForgotPassword && !isVerifyEmail && !isResetPassword && (
+                                    {!isVerifyEmail && (
                                       <form
                                         id="auth-credentials-form"
-                                        action={isLogin ? signIn : signUp}
+                                        action={isForgotPassword ? requestPasswordReset : isResetPassword ? updatePassword : isLogin ? signIn : signUp}
                                       />
                                     )}
                                     {!isVerifyEmail && !isResetPassword && (
@@ -430,12 +430,8 @@ const passwordStrength =
                               id="email"
                               name="email"
                               type="email"
-                              form={
-                                !isForgotPassword && !isVerifyEmail && !isResetPassword
-                                  ? "auth-credentials-form"
-                                  : undefined
-                              }
-                              required={!isForgotPassword && !isVerifyEmail && !isResetPassword}
+                              form={!isVerifyEmail ? "auth-credentials-form" : undefined}
+                              required={!isVerifyEmail && !isResetPassword}
                               autoComplete="email"
                               placeholder={t.auth.emailPlaceholder}
                               className="h-12 w-full rounded-lg border border-[var(--border-default)] px-4 text-[14px] outline-none placeholder:text-[var(--text-tertiary)]"
@@ -526,6 +522,11 @@ const passwordStrength =
                     <div className="relative">
                       <input
                       id="new-password"
+                      name="password"
+                      form="auth-credentials-form"
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
                       type={showNewPassword ? "text" : "password"}
                       value={newPassword}
                       onChange={(event) => setNewPassword(event.target.value)}
@@ -618,6 +619,11 @@ const passwordStrength =
                     <div className="relative">
                       <input
                         id="confirm-password"
+                        name="confirmPassword"
+                        form="auth-credentials-form"
+                        required
+                        minLength={8}
+                        autoComplete="new-password"
                         type={showConfirmPassword ? "text" : "password"}
                         placeholder={t.auth.passwordPlaceholder}
                         className="h-12 w-full rounded-lg border border-[var(--border-default)] px-4 pr-12 text-[14px] outline-none placeholder:text-[var(--text-tertiary)]"
@@ -647,26 +653,8 @@ const passwordStrength =
 
               {/* Ação principal */}
               <button
-                type={
-                  !isForgotPassword && !isVerifyEmail && !isResetPassword
-                    ? "submit"
-                    : "button"
-                }
-                form={
-                  !isForgotPassword && !isVerifyEmail && !isResetPassword
-                    ? "auth-credentials-form"
-                    : undefined
-                }
-                onClick={() => {
-                  if (isResetPassword) {
-                    setMode("login");
-                    return;
-                  }
-
-                  if (isForgotPassword) {
-                    setMode("verify-email");
-                  }
-                }}
+                type={!isVerifyEmail ? "submit" : "button"}
+                form={!isVerifyEmail ? "auth-credentials-form" : undefined}
                 className={`flex shrink-0 items-center justify-center bg-[#3B82F6] font-medium text-white ${
                   isResetPassword
                     ? "h-[56px] w-[480px] rounded-[8px] text-[16px] leading-5"
