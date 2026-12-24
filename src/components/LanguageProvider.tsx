@@ -61,6 +61,7 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
   }, []);
 
   useEffect(() => {
+    if (typeof window !== "undefined" && window.location.pathname.startsWith("/demo")) return;
     const supabase = createClient();
     const repository = new ProfileRepository(supabase);
     let active = true;

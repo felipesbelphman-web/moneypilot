@@ -17,7 +17,7 @@ export function AppShellFrame({ sidebar, children }: { sidebar: ReactNode; child
   const compositionWidth = sidebarWidth + NAVIGATION_GAP + PANEL_WIDTH;
   // Reserve the widest composition so toggling never changes vertical scale or scroll.
   const designWidth = Math.max(DESIGN_WIDTH, compositionWidth + SAFE_MARGIN * 2);
-  const shellSize = pathname === "/" || pathname.startsWith("/auth") ? "public" : "app";
+  const shellSize = pathname === "/" || pathname.startsWith("/auth") || pathname === "/demo" || pathname.startsWith("/demo/") ? "public" : "app";
   const fitsDashboard = pathname === "/dashboard";
   const matchesDashboardFrame = ["/transactions", "/budgets", "/goals", "/investments", "/insights", "/settings", "/help"].some(route => pathname === route || pathname.startsWith(`${route}/`));
   const viewportRef = useRef<HTMLDivElement>(null);
