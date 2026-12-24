@@ -8,7 +8,9 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20RLS-3ecf8e?logo=supabase&logoColor=white)
 
-> **Status:** in active development. Try the public demo at `/demo` — fictional data, no account and no database. The full app is being prepared for Vercel; until it is published, run it locally with the steps below.
+> **▶ [Try the live demo](https://moneypilot-beige.vercel.app/demo)** — fictional data, no account, no database: everything runs in your browser.
+>
+> **Status:** live at [moneypilot-beige.vercel.app](https://moneypilot-beige.vercel.app) and in active development. The full app uses Supabase authentication; the public demo above needs neither an account nor a database.
 
 ## What it does
 
@@ -17,7 +19,7 @@
 - **Budgets & goals** — category limits, planned vs. actual spending and savings-goal progress
 - **Secure by design** — Supabase authentication and Row Level Security so each user only reaches their own data
 - **Day & Night themes**, multi-currency formatting and a multilingual interface
-- **Tested** — 1,069 unit tests for the financial domain plus remote RLS integration tests
+- **Tested** — 1,071 unit tests for the financial domain plus remote RLS integration tests
 
 ## Tech stack
 
