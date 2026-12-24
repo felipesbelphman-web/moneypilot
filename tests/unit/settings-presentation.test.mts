@@ -25,7 +25,7 @@ test('background accepts only bounded raster images and rejects SVG, empty and o
 test('Settings stays active in shared navigation and Help keeps its internal link', async () => {
   assert.deepEqual(navigationItems.filter(item => isNavigationActive('/settings', item.href)).map(item => item.href), ['/settings']);
   const sidebar = await readFile('src/components/navigation/DesktopSidebar.tsx', 'utf8');
-  assert.match(sidebar, /<Link href="\/help" onClick=\{close\}/);
+  assert.match(sidebar, /<Link href=\{demoMode \? "\/demo\/help" : "\/help"\} onClick=\{close\}/);
   const page = await readFile('src/app/settings/page.tsx', 'utf8');
   assert.match(page, /export default function SettingsPage/);
   assert.doesNotMatch(page, /<main|DesktopSidebar|deleteUser|signOut|createClient/);
