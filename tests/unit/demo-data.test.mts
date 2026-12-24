@@ -11,7 +11,8 @@ test("demo seed is fictional, dated relative to today and summarises correctly",
 
   const summary = summarizeDemo(state);
   assert.equal(summary.income, 3650);
-  assert.ok(summary.expenses > 0);
+  assert.equal(summary.expenses, 2180.5);
+  assert.equal(summary.balance, 2480.75);
   assert.equal(summary.balance, state.openingBalance + summary.income - summary.expenses);
   assert.ok(summary.savingsRate > 0 && summary.savingsRate < 1);
   assert.equal(summary.spentByCategory[0]?.category, "Housing");

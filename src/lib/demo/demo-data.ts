@@ -39,10 +39,16 @@ export function createDemoState(now = new Date()): DemoState {
     ["Internet bill", "Bills", -45, 4],
     ["Cinema tickets", "Leisure", -28, 2],
     ["Groceries — Dunnes", "Food", -63.1, 1],
+    ["Clothes — shopping", "Shopping", -284.5, 6],
+    ["Taxi to the airport", "Transport", -46, 3],
+    ["Pharmacy", "Health", -68.05, 9],
+    ["Concert tickets", "Leisure", -85, 11],
+    ["Phone bill", "Bills", -35, 13],
+    ["Dinner with friends", "Food", -79, 4],
   ];
 
   return {
-    openingBalance: 1850,
+    openingBalance: 1011.25,
     transactions: seed.map(([description, category, amount, daysAgo], index) => ({
       id: `demo-${index + 1}`,
       description,
@@ -55,10 +61,11 @@ export function createDemoState(now = new Date()): DemoState {
       { category: "Transport", limit: 120 },
       { category: "Bills", limit: 220 },
       { category: "Leisure", limit: 150 },
+      { category: "Shopping", limit: 350 },
     ],
     goals: [
+      { name: "Trip to Italy", target: 5000, saved: 0 },
       { name: "Emergency fund", target: 5000, saved: 3250 },
-      { name: "Trip to Portugal", target: 1500, saved: 640 },
       { name: "New laptop", target: 1800, saved: 410 },
     ],
   };
