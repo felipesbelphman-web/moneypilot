@@ -6,7 +6,7 @@ import MobileScaleCanvas from "@/components/MobileScaleCanvas";
 import MoneyPilotMobileAuth from "@/components/MoneyPilotMobileAuth";
 import { useLanguage } from "@/components/LanguageProvider";
 import { translations } from "@/i18n/translations";
-import { requestPasswordReset, signIn, signUp, updatePassword } from "./actions";
+import { requestPasswordReset, resendConfirmation, signIn, signUp, updatePassword } from "./actions";
 
 type AuthMode =
   | "signup"
@@ -364,13 +364,11 @@ const passwordStrength =
                         </>
                       )}
 
-                                    {!isVerifyEmail && (
-                                      <form
+                                    <form
                                         id="auth-credentials-form"
-                                        action={isForgotPassword ? requestPasswordReset : isResetPassword ? updatePassword : isLogin ? signIn : signUp}
+                                        action={isVerifyEmail ? resendConfirmation : isForgotPassword ? requestPasswordReset : isResetPassword ? updatePassword : isLogin ? signIn : signUp}
                                       />
-                                    )}
-                                    {!isVerifyEmail && !isResetPassword && (
+                                    {!isResetPassword && (
                                       <>
                                         {mode === "signup" && (
                         <div className="grid grid-cols-2 gap-3">
@@ -430,8 +428,8 @@ const passwordStrength =
                               id="email"
                               name="email"
                               type="email"
-                              form={!isVerifyEmail ? "auth-credentials-form" : undefined}
-                              required={!isVerifyEmail && !isResetPassword}
+                              form="auth-credentials-form"
+                              required={!isResetPassword}
                               autoComplete="email"
                               placeholder={t.auth.emailPlaceholder}
                               className="h-12 w-full rounded-lg border border-[var(--border-default)] px-4 text-[14px] outline-none placeholder:text-[var(--text-tertiary)]"
@@ -653,8 +651,8 @@ const passwordStrength =
 
               {/* Ação principal */}
               <button
-                type={!isVerifyEmail ? "submit" : "button"}
-                form={!isVerifyEmail ? "auth-credentials-form" : undefined}
+                type="submit"
+                form="auth-credentials-form"
                 className={`flex shrink-0 items-center justify-center bg-[#3B82F6] font-medium text-white ${
                   isResetPassword
                     ? "h-[56px] w-[480px] rounded-[8px] text-[16px] leading-5"
@@ -671,44 +669,6 @@ const passwordStrength =
                         ? t.auth.login
                         : t.auth.createAccount}
               </button>
-
-              {!isResetPassword && !isVerifyEmail && (
-                <>
-                  {/* Divisor */}
-                  <div className="flex h-5 items-center gap-3">
-                    <div className="h-px flex-1 bg-[var(--border-default)]" />
-
-                    <span className="text-[12px] font-medium text-[var(--text-tertiary)]">
-                      {t.auth.or}
-                    </span>
-
-                    <div className="h-px flex-1 bg-[var(--border-default)]" />
-                  </div>
-
-                  {/* Google */}
-                  <button
-                    type="button"
-                    className="flex h-12 w-full items-center justify-center gap-[10px] rounded-[10px] border border-[var(--border-default)] bg-[#fcfdfd]"
-                  >
-                    <Image
-                      src="/moneypilot/icon-google.svg"
-                      alt=""
-                      width={20}
-                      height={20}
-                    />
-
-                    <span className="text-[14px] font-medium text-[var(--text-secondary)]">
-                      {t.auth.google}
-                    </span>
-
-                    {!isForgotPassword && !isVerifyEmail && !isResetPassword && (
-                      <span className="text-[10px] font-semibold tracking-[0.5px] text-[var(--text-tertiary)]">
-                        {t.auth.comingSoon}
-                      </span>
-                    )}
-                  </button>
-                </>
-              )}
 
               {/* Link inferior */}
               <button

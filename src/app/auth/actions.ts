@@ -111,3 +111,21 @@ export async function updatePassword(formData: FormData) {
   revalidatePath("/", "layout");
   redirect("/dashboard");
 }
+
+export async function resendConfirmation(formData: FormData) {
+  const email = String(formData.get("email") ?? "").trim();
+  if (!email) redirect("/auth?mode=verify-email&error=missing-fields");
+  const requestHeaders = await headers();
+  const origin = requestHeaders.get("origin") ?? "http://localhost:3000";
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resend({
+    type: "signup",
+    email,
+    options: { emailRedirectTo: `${origin}/auth/confirm` },
+  });
+  if (error?.code === "over_email_send_rate_limit") {
+    redirect("/auth?mode=verify-email&error=email-rate-limit");
+  }
+  // Same screen either way: never reveal whether the account exists.
+  redirect("/auth?mode=verify-email&resent=1");
+}

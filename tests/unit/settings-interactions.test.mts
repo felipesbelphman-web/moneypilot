@@ -87,10 +87,14 @@ test('theme changes immediately and local switches are interactive without dirty
   assert.equal(saveButton(node).props.disabled, true); assert.equal(harness.writes.length, 0);
 });
 
-test('security and deletion open information only, and profile keeps the existing identity action', async () => {
+test('security offers real export/password actions, deletion opens information only, and profile keeps the existing identity action', async () => {
   const harness = settingsHarness(); let node = harness.render();
-  invoke(section(node, 'SettingsSecurity'), 'onUnavailable', 1); node = harness.render();
-  let dialog = section(node, 'SettingsDialog'); assert.match(harness.html(node), /Bank synchronization is not available yet/);
+  const security = expand(section(node, 'SettingsSecurity'));
+  assert.match(harness.html(security), /Export data/);
+  assert.match(harness.html(security), /Change password/);
+  assert.doesNotMatch(harness.html(security), /Bank synchronization|Connected sessions/);
+  invoke(section(node, 'SettingsSecurity'), 'onChangePassword'); node = harness.render();
+  let dialog = section(node, 'SettingsDialog'); assert.match(harness.html(node), /New password/);
   invoke(dialog, 'onClose'); node = harness.render();
   invoke(section(node, 'SettingsDangerZone'), 'onOpen'); node = harness.render(); dialog = section(node, 'SettingsDialog');
   assert.match(harness.html(node), /Your account and data have not been changed/);

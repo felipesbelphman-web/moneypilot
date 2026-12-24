@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { translations } from "@/i18n/translations";
 import { ThemeLogo } from "@/components/ThemeLogo";
-import { requestPasswordReset, signIn, signUp, updatePassword } from "@/app/auth/actions";
+import { requestPasswordReset, resendConfirmation, signIn, signUp, updatePassword } from "@/app/auth/actions";
 
 type MoneyPilotMobileAuthProps = {
   isLogin?: boolean;
@@ -399,7 +399,7 @@ const passwordStrength =
                         </form>
                         ) : isVerifyEmail ? (
                         /* Card / Verifique seu e-mail */
-                        <div className="flex h-[690px] w-[392px] flex-col items-start justify-between rounded-[22px] border-2 border-[var(--brand-secondary)] bg-white p-10 shadow-[0_8px_24px_rgba(0,18,26,0.08)]">
+                        <form action={resendConfirmation} className="flex h-[690px] w-[392px] flex-col items-start justify-between rounded-[22px] border-2 border-[var(--brand-secondary)] bg-white p-10 shadow-[0_8px_24px_rgba(0,18,26,0.08)]">
                             {/* Eyebrow */}
                             <p className="w-full text-left text-[12px] font-semibold leading-[17px] tracking-[0.96px] text-[var(--brand-secondary)]">
                             {t.auth.eyebrow.verifyEmail}
@@ -449,9 +449,14 @@ const passwordStrength =
                     </div>
                     </div>
 
+                    <div className="flex w-full flex-col gap-2">
+                      <label htmlFor="mobile-verify-email" className="text-[14px] font-medium leading-5 text-[var(--text-primary)]">{t.auth.email}</label>
+                      <input id="mobile-verify-email" name="email" required autoComplete="email" type="email" placeholder={t.auth.emailPlaceholder} className="h-12 w-full rounded-lg border border-[var(--border-default)] px-4 text-[14px] font-medium outline-none placeholder:text-[var(--text-tertiary)]" />
+                    </div>
+
                     {/* Reenviar */}
                     <button
-                      type="button"
+                      type="submit"
                       className="flex h-12 w-full shrink-0 items-center justify-center rounded-lg bg-[var(--brand-primary)] text-[14px] font-semibold leading-5 text-white"
                     >
                       {t.auth.resend}
@@ -473,7 +478,7 @@ const passwordStrength =
 
                     <span>{t.auth.backToLogin}</span>
                     </button>
-                </div>
+                </form>
                 ) : isForgotPassword ? (
           /* Card / Recuperar acesso */
           <form action={requestPasswordReset} className="flex h-[690px] w-[392px] flex-col justify-between rounded-[20px] border-2 border-[#005f73] bg-white p-6 shadow-[0_8px_24px_rgba(0,18,26,0.08)]">
@@ -529,35 +534,6 @@ const passwordStrength =
             className="flex h-12 w-full shrink-0 items-center justify-center rounded-lg bg-[var(--brand-primary)] text-[14px] font-semibold leading-5 text-white"
             >
             {t.auth.sendRecoveryLink}
-            </button>
-
-            {/* Divisor */}
-            <div className="flex h-5 w-full items-center gap-3">
-              <div className="h-px flex-1 bg-[var(--border-default)]" />
-
-              <span className="text-[12px] font-medium leading-[17px] text-[var(--text-tertiary)]">
-                {t.auth.or}
-              </span>
-
-              <div className="h-px flex-1 bg-[var(--border-default)]" />
-            </div>
-
-            {/* Google */}
-            <button
-              type="button"
-              className="flex h-12 w-full shrink-0 items-center justify-center gap-[10px] rounded-[10px] border border-[var(--border-default)] bg-[#fcfdfd]"
-            >
-              <Image
-                src="/moneypilot/icon-google.svg"
-                alt=""
-                width={20}
-                height={20}
-                className="h-5 w-5 shrink-0"
-              />
-
-              <span className="text-[14px] font-medium leading-5 text-[var(--text-secondary)]">
-                {t.auth.google}
-              </span>
             </button>
 
             {/* Voltar para Login */}
@@ -709,34 +685,6 @@ const passwordStrength =
               className="flex h-12 w-full items-center justify-center rounded-lg bg-[var(--brand-primary)] text-[14px] font-medium text-white"
             >
               {isLogin ? t.auth.login : t.auth.createAccount}
-            </button>
-
-            {/* Divisor */}
-            <div className="flex h-5 items-center gap-3">
-              <div className="h-px flex-1 bg-[var(--border-default)]" />
-
-              <span className="text-[12px] font-medium text-[var(--text-tertiary)]">
-                {t.auth.or}
-              </span>
-
-              <div className="h-px flex-1 bg-[var(--border-default)]" />
-            </div>
-
-            {/* Google */}
-            <button
-              type="button"
-              className="flex h-12 w-full items-center justify-center gap-[10px] rounded-[10px] border border-[var(--border-default)] bg-[#fcfdfd]"
-            >
-              <Image
-                src="/moneypilot/icon-google.svg"
-                alt=""
-                width={20}
-                height={20}
-              />
-
-              <span className="text-[14px] font-medium text-[var(--text-secondary)]">
-                {t.auth.google}
-              </span>
             </button>
 
             {/* Login */}
