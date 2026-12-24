@@ -110,7 +110,40 @@ function toISO([year, month, day]: [number, number, number]): string | null {
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
-export function parsePdfStatementLines(lines: string[]): ImportedTransactionDraft[] {
+export function parsePdfStatementLines(rawLines: string[]): ImportedTransactionDraft[] {
+  const lines: string[] = [];
+  for (let i = 0; i < rawLines.length; i += 1) {
+    const line = rawLines[i].replace(/\s+/g, " ").trim();
+    const next = (rawLines[i + 1] ?? "").replace(/\s+/g, " ").trim();
+    const lineHasDate = DATE_PATTERNS.some(({ regex, parse }) => {
+      const match = line.match(regex);
+      const parsed = match ? parse(match) : null;
+      return parsed !== null && toISO(parsed) !== null;
+    });
+    const nextDate = next.match(/^\d{1,2}\s+[A-Za-z]{3,9}\.?\s+\d{4}\b|^\d{4}-\d{1,2}-\d{1,2}\b|^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/);
+    if (line && !lineHasDate && !/\b(balance|total)\b/i.test(line) && AMOUNT_REGEX.test(line) && nextDate) {
+      // e.g. Wise: "Card transaction ... -12.34 100.00" then
+      // "20 Dec 2026 | Card ending in 1234 | Name | Transaction: CARD-..."
+      lines.push(`${nextDate[0]} ${line}`);
+      i += 1; // detail line consumed
+    } else {
+      lines.push(rawLines[i]);
+    }
+    AMOUNT_REGEX.lastIndex = 0;
+  }
+  // Newest-first statements (Wise) sign money-out and leave money-in
+  // unsigned; running-balance movement cannot classify those rows.
+  const seenDates = lines.flatMap((line) => {
+    for (const { regex, parse } of DATE_PATTERNS) {
+      const match = line.match(regex);
+      const parsed = match ? parse(match) : null;
+      const iso = parsed ? toISO(parsed) : null;
+      if (iso) return [iso];
+    }
+    return [];
+  });
+  const descending = seenDates.length > 1 && seenDates[0] > seenDates[seenDates.length - 1];
+
   const drafts: ImportedTransactionDraft[] = [];
   let previousBalance: number | null = null;
   let pending: { dateISO: string; description: string } | null = null;
@@ -161,7 +194,12 @@ export function parsePdfStatementLines(lines: string[]): ImportedTransactionDraf
     const hasBalance = amountMatches.length >= 2;
     const amountItem = hasBalance ? amountMatches[amountMatches.length - 2] : amountMatches[amountMatches.length - 1];
     const balance = hasBalance ? amountMatches[amountMatches.length - 1].value : null;
-    const description = rest.slice(0, amountItem.index).replace(/[-–—|]+$/g, "").trim() || rest;
+    const description = (rest.slice(0, amountItem.index).replace(/[-–—|]+$/g, "").trim() || rest)
+      .replace(/^Card transaction of [\d.,]+ [A-Z]{3} issued by\s*/i, "")
+      .replace(/^Received money from\s*/i, "")
+      .replace(/\s+with reference \/NOTPROVIDED.*$/i, "")
+      .replace(/\s*\|.*$/, "")
+      .trim();
     if (!description || /^(balance|total)\b/i.test(description)) {
       if (balance !== null) previousBalance = balance;
       continue;
@@ -170,9 +208,10 @@ export function parsePdfStatementLines(lines: string[]): ImportedTransactionDraf
     let type: TransactionType;
     if (amountItem.marker === "CR") type = "income";
     else if (amountItem.marker === "DR" || amountItem.negative) type = "expense";
-    else if (balance !== null && previousBalance !== null && Math.abs(balance - previousBalance) > 0.005) {
+    else if (!descending && balance !== null && previousBalance !== null && Math.abs(balance - previousBalance) > 0.005) {
       type = balance > previousBalance ? "income" : "expense";
     } else if (INCOME_HINT.test(description)) type = "income";
+    else if (descending && !amountItem.negative) type = "income";
     else type = "expense";
     if (balance !== null) previousBalance = balance;
 
