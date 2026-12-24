@@ -14,7 +14,7 @@ test('Help has one route, the existing sidebar link and unchanged seven main ent
   assert.match(page, /<HelpPageContent/);
   assert.doesNotMatch(page, /DesktopSidebar|Supabase|Repository/);
   const sidebar = await readFile('src/components/navigation/DesktopSidebar.tsx', 'utf8');
-  assert.match(sidebar, /<Link href="\/help" onClick=\{close\} className="floating-sidebar__item" aria-current=\{isNavigationActive\(pathname, "\/help"\)/);
+  assert.match(sidebar, /<Link href=\{demoMode \? "\/demo\/help" : "\/help"\} onClick=\{close\} className="floating-sidebar__item" aria-current=\{isNavigationActive\(pathname, demoMode \? "\/demo\/help" : "\/help"\)/);
   assert.match(sidebar, /pathname !== "\/help"/);
   assert.match(sidebar, /tooltipProps\(t.help\)/);
   assert.match(sidebar, /open && <span>\{t.help\}<\/span>/);
@@ -90,7 +90,7 @@ test('Help styles use existing Day and Night tokens, local scopes and responsive
   assert.match(source, /repeat\(4, minmax\(0, 1fr\)\)/);
   assert.match(source, /grid-template-columns: minmax\(0, 1fr\)/);
   const shell = await readFile('src/components/layout/AppShellFrame.tsx', 'utf8');
-  assert.match(shell, /data-help-theme=\{pathname === "\/help" \|\| undefined\}/);
+  assert.match(shell, /data-help-theme=\{pathname === "\/help" \|\| pathname === "\/demo\/help" \|\| undefined\}/);
 });
 
 test('help components never send data or mount an external service', async () => {
