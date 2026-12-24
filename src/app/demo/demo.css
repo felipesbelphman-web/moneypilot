@@ -108,3 +108,21 @@
   .demo-hero, .demo-card, .demo-panel, .demo-bar i, .demo-list li { animation: none; }
   .demo-bar i { transition: none; }
 }
+
+.demo-final {
+  max-width: 1120px; margin: 20px auto 0; background: var(--demo-ink); color: #fff;
+  border-radius: 24px; padding: 30px; display: flex; align-items: center;
+  justify-content: space-between; gap: 24px; animation: demo-rise 0.6s ease both; animation-delay: 0.34s;
+}
+.demo-final h2 { margin: 0 0 8px; font-size: clamp(22px, 3vw, 30px); letter-spacing: -0.02em; }
+.demo-final p { margin: 0; color: #cbd5e1; line-height: 1.55; max-width: 640px; }
+.demo-final-button {
+  background: var(--demo-blue); color: #fff; text-decoration: none; font-weight: 800;
+  padding: 16px 24px; border-radius: 999px; white-space: nowrap;
+}
+.demo-final-button:hover { background: #2563eb; }
+@media (max-width: 820px) {
+  .demo-final { flex-direction: column; align-items: stretch; text-align: left; }
+  .demo-final-button { text-align: center; white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) { .demo-final { animation: none; } }

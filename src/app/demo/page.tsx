@@ -39,8 +39,11 @@ const copy = {
     search: "Search transactions…",
     reset: "Reset demo data",
     remove: "Remove",
-    createAccount: "Create free account",
+    createAccount: "Continue",
     backHome: "Back to home",
+    finalTitle: "Liked the demo? Now see MoneyPilot in full.",
+    finalText: "Continue to the presentation screen to create your free account and use your real data, protected by authentication.",
+    finalButton: "Continue to MoneyPilot",
     note: "Demo changes are saved only in this browser (localStorage). The real app stores your data securely with authentication and row-level security.",
     of: "of",
   },
@@ -67,8 +70,11 @@ const copy = {
     search: "Buscar transações…",
     reset: "Restaurar dados da demo",
     remove: "Remover",
-    createAccount: "Criar conta grátis",
+    createAccount: "Continuar",
     backHome: "Voltar ao início",
+    finalTitle: "Gostou da demo? Agora veja o MoneyPilot completo.",
+    finalText: "Continue para a tela de apresentação para criar sua conta grátis e usar seus dados reais, protegidos por autenticação.",
+    finalButton: "Continuar para o MoneyPilot",
     note: "As mudanças da demo ficam salvas só neste navegador (localStorage). No app real, seus dados ficam protegidos com autenticação e segurança por linha (RLS).",
     of: "de",
   },
@@ -201,7 +207,7 @@ export default function DemoPage() {
             <button type="button" className={lang === "en" ? "is-active" : ""} onClick={() => setLang("en")}>EN</button>
             <button type="button" className={lang === "pt" ? "is-active" : ""} onClick={() => setLang("pt")}>PT</button>
           </div>
-          <Link href="/auth" className="demo-cta">{t.createAccount}</Link>
+          <Link href="/" className="demo-cta">{t.createAccount} →</Link>
         </div>
       </header>
 
@@ -329,6 +335,14 @@ export default function DemoPage() {
           <button type="button" className="demo-reset" onClick={resetDemo}>{t.reset}</button>
         </section>
       </div>
+
+      <section className="demo-final">
+        <div>
+          <h2>{t.finalTitle}</h2>
+          <p>{t.finalText}</p>
+        </div>
+        <Link href="/" className="demo-final-button">{t.finalButton} →</Link>
+      </section>
 
       <footer className="demo-footer">
         <p>{t.note}</p>
