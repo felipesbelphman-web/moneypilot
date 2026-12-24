@@ -60,7 +60,7 @@ const idleMutationState: FinanceMutationState = {
   error: null,
 };
 
-type FinanceDataContextValue = {
+export type FinanceDataContextValue = {
   getTransactionPeriodState: (range: TransactionDateRange) => TransactionPeriodState;
   ensureTransactionPeriod: (range: TransactionDateRange) => Promise<void>;
   refreshTransactionPeriod: (range: TransactionDateRange) => Promise<void>;
@@ -107,7 +107,7 @@ type FinanceDataContextValue = {
   restoreCategory: (categoryId: string) => Promise<Category>;
 };
 
-const FinanceDataContext = createContext<FinanceDataContextValue | undefined>(undefined);
+export const FinanceDataContext = createContext<FinanceDataContextValue | undefined>(undefined);
 
 export function FinanceDataProvider({ children }: { children: ReactNode }) {
   const [supabase] = useState(() => createClient());

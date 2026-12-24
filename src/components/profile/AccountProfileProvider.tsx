@@ -16,7 +16,7 @@ type AccountProfileContextValue = {
   setAccount: (account: CurrentAccount | null) => void;
 };
 
-const AccountProfileContext = createContext<AccountProfileContextValue | null>(
+export const AccountProfileContext = createContext<AccountProfileContextValue | null>(
   null,
 );
 
