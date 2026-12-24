@@ -169,6 +169,24 @@ for (const item of upsertCases) {
   });
 }
 
+test("bulk-links only unlinked legacy rows matching owner, type and stored snapshots", async () => {
+  const { repository, requests } = repositoryRespondingWith([{ id: "t1" }, { id: "t2" }]);
+  const linked = await repository.linkLegacyTransactions(owner, "category-1", "expense", ["food", "alimentação"]);
+  assert.equal(linked, 2);
+  const [request] = requests;
+  assert.equal(request.method, "PATCH");
+  assert.equal(request.url.pathname, "/rest/v1/transactions");
+  assert.deepEqual(request.body, { category_id: "category-1" });
+  assert.equal(request.url.searchParams.get("user_id"), `eq.${owner}`);
+  assert.equal(request.url.searchParams.get("type"), "eq.expense");
+  assert.equal(request.url.searchParams.get("category_id"), "is.null");
+  assert.equal(request.url.searchParams.get("normalized_category_snapshot"), 'in.(food,alimentação)');
+  assert.equal(selectedColumns(request), "id");
+  const empty = repositoryRespondingWith([]);
+  assert.equal(await empty.repository.linkLegacyTransactions(owner, "category-1", "expense", []), 0);
+  assert.equal(empty.requests.length, 0);
+});
+
 test("goal contribution plan never sends created_at and uses the database timestamp", async () => {
   const { repository, requests } = repositoryRespondingWith(planRow);
   const result = await repository.upsertGoalContributionPlan(owner, { goalId: "g1", monthlyTarget: 0, baselineRequiredMonthlyContribution: 50.25, savingsBoost: 0, createdAt: "1999-01-01T00:00:00Z" });

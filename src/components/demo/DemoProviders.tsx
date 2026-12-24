@@ -34,6 +34,7 @@ import { calculateCurrentBalance } from "@/lib/domain/account-balance-settings";
 import type { Category } from "@/lib/domain/category";
 import { createDemoState } from "@/lib/demo/demo-data";
 import type { FinanceResourceStatuses } from "@/lib/persistence/finance-resource-status";
+import { categorySnapshotColor, planLegacyCategoryRepair } from "@/components/transactions/import-planning";
 
 const DEMO_USER = "demo-visitor";
 
@@ -407,6 +408,53 @@ export function DemoProviders({ children }: { children: ReactNode }) {
       }));
       if (!updated) throw new Error("Category not found in demo data");
       return updated;
+    },
+    repairLegacyTransactionCategories: async () => {
+      const repair = planLegacyCategoryRepair(transactions, categories);
+      const stamp = new Date().toISOString();
+      const resolvedByPlan = new Map<object, Category>();
+      const nextCategories = [...categories];
+      let createdCategories = 0;
+      let restoredCategories = 0;
+      const links: Array<{ type: Transaction["type"]; normalizedSnapshots: string[]; category: Category }> = [];
+      for (const group of repair.groups) {
+        let category = resolvedByPlan.get(group.plan);
+        const plan = group.plan;
+        if (!category) {
+          if (plan.kind === "existing") category = plan.category;
+          else if (plan.kind === "restore") {
+            category = { ...plan.category, archivedAt: null, updatedAt: stamp };
+            restoredCategories += 1;
+          } else if (plan.kind === "create") {
+            category = {
+              id: `demo-category-${Date.now()}-${createdCategories}`, userId: DEMO_USER,
+              name: plan.input.name, type: plan.input.type,
+              normalizedName: plan.input.name.toLowerCase(),
+              iconKey: plan.input.iconKey, colorToken: plan.input.colorToken,
+              archivedAt: null, createdAt: stamp, updatedAt: stamp,
+            };
+            createdCategories += 1;
+          } else continue;
+          if (!category) continue;
+          const resolvedCategory: Category = category;
+          resolvedByPlan.set(plan, resolvedCategory);
+          const index = nextCategories.findIndex((item) => item.id === resolvedCategory.id);
+          if (index >= 0) nextCategories[index] = resolvedCategory;
+          else nextCategories.push(resolvedCategory);
+        }
+        if (!category) continue;
+        links.push({ type: group.type, normalizedSnapshots: group.normalizedSnapshots, category });
+      }
+      setCategories(nextCategories);
+      setTransactions((previous) => previous.map((item) => {
+        if (item.classification.kind !== "legacy") return item;
+        const link = links.find((candidate) => candidate.type === item.type
+          && item.classification.kind === "legacy"
+          && candidate.normalizedSnapshots.includes(item.classification.normalizedCategorySnapshot));
+        if (!link) return item;
+        return { ...item, ...classify({ kind: "linked", categoryId: link.category.id, legacyName: link.category.name, legacyColor: categorySnapshotColor(link.category) }) };
+      }));
+      return { linkedCount: repair.totalCount, createdCategories, restoredCategories };
     },
   }), [accountBalanceSettings, budgetAdjustments, budgets, categories, classify, goalContributionPlans, goals, investments, transactions]);
 

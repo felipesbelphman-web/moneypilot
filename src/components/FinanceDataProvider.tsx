@@ -19,6 +19,7 @@ import type { FinanceHydrationErrors } from "@/lib/persistence/finance-persisten
 import { SupabaseCategoryRepository } from "@/lib/persistence/supabase-category-repository";
 import { SupabaseFinanceRepository } from "@/lib/persistence/supabase-finance-repository";
 import { createClient } from "@/lib/supabase/client";
+import { categorySnapshotColor, normalizeImportText, planLegacyCategoryRepair } from "@/components/transactions/import-planning";
 
 import { TransactionPeriodCache, type TransactionPeriodState } from "@/lib/persistence/transaction-period-state";
 import { requireCompletePeriodResult, type TransactionDateRange } from "@/lib/persistence/finance-query-contracts";
@@ -46,7 +47,8 @@ export type FinanceMutationOperation =
   | "createCategory"
   | "updateCategory"
   | "archiveCategory"
-  | "restoreCategory";
+  | "restoreCategory"
+  | "repairLegacyCategories";
 
 export type FinanceMutationState = {
   status: "idle" | "saving" | "success" | "error";
@@ -58,6 +60,12 @@ const idleMutationState: FinanceMutationState = {
   status: "idle",
   operation: null,
   error: null,
+};
+
+export type LegacyCategoryRepairResult = {
+  linkedCount: number;
+  createdCategories: number;
+  restoredCategories: number;
 };
 
 export type FinanceDataContextValue = {
@@ -105,6 +113,7 @@ export type FinanceDataContextValue = {
   updateCategory: (categoryId: string, input: CategoryUpdateInput) => Promise<Category>;
   archiveCategory: (categoryId: string, archivedAt: string) => Promise<Category>;
   restoreCategory: (categoryId: string) => Promise<Category>;
+  repairLegacyTransactionCategories: () => Promise<LegacyCategoryRepairResult>;
 };
 
 export const FinanceDataContext = createContext<FinanceDataContextValue | undefined>(undefined);
@@ -425,6 +434,89 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     (confirmed) => setCategories((current) => mergeConfirmedCategory(current, confirmed)),
   ), [categoryRepository, runMutation]);
 
+  const repairLegacyTransactionCategories = useCallback(() => {
+    const snapshotTransactions = transactionsRef.current;
+    const repair = planLegacyCategoryRepair(snapshotTransactions, categories);
+    const legacyDates = snapshotTransactions
+      .filter((item) => item.classification.kind === "legacy")
+      .map((item) => item.dateISO);
+    return runTransactionMutation(
+      "repairLegacyCategories",
+      "batch:repair-legacy-categories",
+      null,
+      legacyDates,
+      async (userId) => {
+        const resolvedByPlan = new Map<object, Category>();
+        const resolvedCategories: Category[] = [];
+        const links: Array<{ type: Transaction["type"]; normalizedSnapshots: string[]; category: Category }> = [];
+        let linkedCount = 0;
+        let createdCategories = 0;
+        let restoredCategories = 0;
+
+        for (const group of repair.groups) {
+          let category = resolvedByPlan.get(group.plan);
+          const plan = group.plan;
+          if (!category) {
+            if (plan.kind === "existing") {
+              category = plan.category;
+            } else if (plan.kind === "restore") {
+              category = await categoryRepository.restoreCategory(plan.category.id);
+              restoredCategories += 1;
+            } else if (plan.kind === "create") {
+              try {
+                category = await categoryRepository.createCategory(plan.input);
+                createdCategories += 1;
+              } catch (error) {
+                // A previous partial repair (or another tab) may already
+                // have created it; reuse that row so retrying is safe.
+                const catalogue = await categoryRepository.listAllCategories();
+                const found = catalogue.find((item) => item.type === plan.input.type
+                  && normalizeImportText(item.name) === normalizeImportText(plan.input.name));
+                if (!found) throw error;
+                category = found.archivedAt ? await categoryRepository.restoreCategory(found.id) : found;
+                if (found.archivedAt) restoredCategories += 1;
+              }
+            } else {
+              continue;
+            }
+            if (!category) continue;
+            const resolvedCategory: Category = category;
+            resolvedByPlan.set(plan, resolvedCategory);
+            if (!resolvedCategories.some((item) => item.id === resolvedCategory.id)) resolvedCategories.push(resolvedCategory);
+          }
+          if (!category) continue;
+          linkedCount += await repository.linkLegacyTransactions(userId, category.id, group.type, group.normalizedSnapshots);
+          links.push({ type: group.type, normalizedSnapshots: group.normalizedSnapshots, category });
+        }
+        return { linkedCount, createdCategories, restoredCategories, resolvedCategories, links, dates: legacyDates };
+      },
+      (result) => result.dates,
+      (result) => {
+        setCategories((current) => result.resolvedCategories.reduce(mergeConfirmedCategory, current));
+        setTransactions((current) => current.map((item) => {
+          if (item.classification.kind !== "legacy") return item;
+          const link = result.links.find((candidate) => candidate.type === item.type
+            && item.classification.kind === "legacy"
+            && candidate.normalizedSnapshots.includes(item.classification.normalizedCategorySnapshot));
+          if (!link) return item;
+          const color = categorySnapshotColor(link.category);
+          return {
+            ...item,
+            category: link.category.name,
+            categoryColor: color,
+            classification: {
+              kind: "linked" as const,
+              categoryId: link.category.id,
+              categoryNameSnapshot: link.category.name,
+              categoryColorSnapshot: color,
+              normalizedCategorySnapshot: link.category.name.trim().toLowerCase(),
+            },
+          };
+        }));
+      },
+    ).then(({ linkedCount, createdCategories, restoredCategories }) => ({ linkedCount, createdCategories, restoredCategories }));
+  }, [categories, categoryRepository, repository, runTransactionMutation, setTransactions]);
+
   useEffect(() => {
     if (typeof window !== "undefined" && window.location.pathname.startsWith("/demo")) {
       // Public demo: fictional local data only, never touch Supabase.
@@ -598,8 +690,9 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     updateCategory,
     archiveCategory,
     restoreCategory,
+    repairLegacyTransactionCategories,
     setBudgetAdjustment: (adjustment: BudgetAdjustment) => setBudgetAdjustments((current) => ({ ...current, [adjustment.month]: adjustment })),
-  }), [getTransactionPeriodState, ensureTransactionPeriod, refreshTransactionPeriod, setTransactions, accountBalance, accountBalanceSettings, activeCategories, archiveCategory, budgetAdjustments, budgets, categories, createCategory, createClassifiedTransaction, createTransaction, importTransactions, deleteBudget, deleteBudgetAdjustment, deleteGoal, deleteGoalContributionPlan, deleteInvestment, deleteTransaction, goalContributionPlans, goals, hydrationError, resourceStatuses, investments, isHydrating, linkTransactionCategory, mutationState, restoreCategory, saveAccountBalanceSettings, transactions, unlinkTransactionCategory, updateCategory, updateTransaction, upsertBudget, upsertBudgetAdjustment, upsertGoal, upsertGoalContributionPlan, upsertInvestment]);
+  }), [getTransactionPeriodState, ensureTransactionPeriod, refreshTransactionPeriod, setTransactions, accountBalance, accountBalanceSettings, activeCategories, archiveCategory, budgetAdjustments, budgets, categories, createCategory, createClassifiedTransaction, createTransaction, importTransactions, deleteBudget, deleteBudgetAdjustment, deleteGoal, deleteGoalContributionPlan, deleteInvestment, deleteTransaction, goalContributionPlans, goals, hydrationError, resourceStatuses, investments, isHydrating, linkTransactionCategory, mutationState, repairLegacyTransactionCategories, restoreCategory, saveAccountBalanceSettings, transactions, unlinkTransactionCategory, updateCategory, updateTransaction, upsertBudget, upsertBudgetAdjustment, upsertGoal, upsertGoalContributionPlan, upsertInvestment]);
 
   return <FinanceDataContext.Provider value={value}>{children}</FinanceDataContext.Provider>;
 }
