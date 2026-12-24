@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { calendarDays, civilDate, eventsFromTransactions, eventStatus, eventTotal, localDateKey, selectedDayForMonth, shiftDay, shiftMonth, validMonth, type CalendarEvent } from '../../src/components/dashboard/financial-calendar-model.ts';
+import { calendarDays, civilDate, eventsFromTransactions, eventStatus, eventTotal, localDateKey, mergeCalendarEvents, predictedBillEvents, selectedDayForMonth, shiftDay, shiftMonth, validMonth, type CalendarEvent } from '../../src/components/dashboard/financial-calendar-model.ts';
 import type { Transaction } from '../../src/components/transactions/transaction-model.ts';
 
 test('month navigation, validation, leap years and Monday alignment', () => {
@@ -45,6 +45,23 @@ test('adapter uses real expenses without fabricating unpaid bills and aggregates
   assert.equal(eventTotal(events), 100);
   assert.equal(eventTotal([]), 0);
   assert.equal(eventTotal([{ ...events[0], amount: NaN }]), null);
+});
+
+test('predicted recurring bills become unsettled estimated events and materialized ones are not duplicated', () => {
+  const base: Transaction = { id: 'rent-nov', description: 'Rent — Dublin', payment: 'Debit card', date: '', dateISO: '2026-11-04', origin: 'Imported', type: 'expense', amount: 1150, category: 'Housing', categoryColor: null, classification: { kind: 'uncategorized', categoryId: null, categoryNameSnapshot: null, categoryColorSnapshot: null, normalizedCategorySnapshot: null } };
+  const history = [base, { ...base, id: 'rent-dec', dateISO: '2026-12-04' }, { ...base, id: 'salary-nov', description: 'Salary', type: 'income' as const, dateISO: '2026-11-03' }, { ...base, id: 'salary-dec', description: 'Salary', type: 'income' as const, dateISO: '2026-12-03' }];
+  const predicted = predictedBillEvents(history, '2026-12-24');
+  assert.equal(predicted.length, 1);
+  assert.equal(predicted[0].title, 'Rent — Dublin');
+  assert.equal(predicted[0].settled, false);
+  assert.equal(predicted[0].estimated, true);
+  assert.ok(predicted[0].date >= '2027-01-02' && predicted[0].date <= '2027-01-06');
+  assert.equal(eventStatus(predicted[0], '2026-12-24'), 'scheduled');
+  // Once the charge is recorded on the predicted day, the estimate disappears.
+  const recorded: CalendarEvent = { id: 'rent-jan', title: 'rent — dublin', date: predicted[0].date, amount: 1150, settled: true };
+  assert.deepEqual(mergeCalendarEvents([recorded], predicted), [recorded]);
+  // Invalid "today" never fabricates events.
+  assert.deepEqual(predictedBillEvents(history, '24/12/2026'), []);
 });
 
 test('calendar has keyboard/grid semantics and responsive token-only styles', async () => {

@@ -21,11 +21,12 @@ export function FinancialCalendar({ month, today, selectedDay, events, onSelectD
   const pending = period.filter(event => !event.settled);
   const paid = period.filter(event => event.settled);
   const total = eventTotal(paid);
+  const dueTotal = eventTotal(pending);
   const dateLabel = (date: string) => new Intl.DateTimeFormat(languageLocales[language], { dateStyle: 'long' }).format(civilDate(date));
   return <section className={styles.calendar} aria-label={copy.title}>
     <p className={styles.note}>{copy.source}</p>
     <div className={styles.kpis}>
-      <Summary label={copy.due} value="—" />
+      <Summary label={copy.due} value={dueTotal === null ? '—' : formatMoney(dueTotal)} />
       <Summary label={copy.paidMonth} value={total === null ? '—' : formatMoney(total)} />
       <Summary label={copy.next} value={pending[0] ? dateLabel(pending[0].date) : '—'} />
     </div>
@@ -42,7 +43,7 @@ export function FinancialCalendar({ month, today, selectedDay, events, onSelectD
     </div>
     <div className={styles.columns}>
       <section className={styles.panel}><h2>{copy.upcomingTitle}</h2><EventList events={pending} today={today} empty={copy.emptyUpcoming} /></section>
-      <section className={`${styles.panel} ${styles.insight}`}><h2>MoneyPilot IA</h2><p>{copy.insight.replace('{amount}', total === null ? '—' : formatMoney(total))}</p><Link className={styles.cta} href={`/budgets?month=${month}`}>{copy.impact} <span aria-hidden="true">↗</span></Link></section>
+      <section className={`${styles.panel} ${styles.insight}`}><h2>{copy.insightTitle}</h2><p>{copy.insight.replace('{amount}', total === null ? '—' : formatMoney(total)).replace('{due}', dueTotal === null ? '—' : formatMoney(dueTotal))}</p><Link className={styles.cta} href={`/budgets?month=${month}`}>{copy.impact} <span aria-hidden="true">↗</span></Link></section>
     </div>
   </section>;
 }
@@ -52,7 +53,7 @@ function Summary({ label, value }: { label: string; value: string }) { return <a
 function EventList({ events, today, empty }: { events: CalendarEvent[]; today: string; empty: string }) {
   const { language } = useLanguage();
   const { formatMoney } = useCurrency();
-  return events.length ? <ul className={styles.events}>{events.map(event => <li key={event.id}><span><strong>{event.title}</strong><small><span className={styles.dot} data-status={eventStatus(event, today)} />{financialCalendarCopy[language][eventStatus(event, today)]} · {new Intl.DateTimeFormat(languageLocales[language], { day: 'numeric', month: 'short' }).format(civilDate(event.date))}</small></span><strong>{formatMoney(event.amount)}</strong></li>)}</ul> : <p className={styles.empty}>{empty}</p>;
+  return events.length ? <ul className={styles.events}>{events.map(event => <li key={event.id}><span><strong>{event.title}</strong><small><span className={styles.dot} data-status={eventStatus(event, today)} />{financialCalendarCopy[language][eventStatus(event, today)]}{event.estimated ? ` · ${financialCalendarCopy[language].estimated}` : ''} · {new Intl.DateTimeFormat(languageLocales[language], { day: 'numeric', month: 'short' }).format(civilDate(event.date))}</small></span><strong>{formatMoney(event.amount)}</strong></li>)}</ul> : <p className={styles.empty}>{empty}</p>;
 }
 
 function CalendarGrid({ month, today, selectedDay, events, onSelectDay }: Props) {

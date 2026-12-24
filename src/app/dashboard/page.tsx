@@ -27,7 +27,7 @@ import { NextBestActionCard } from "@/components/dashboard/NextBestActionCard";
 import { UpcomingBillsCard } from "@/components/dashboard/UpcomingBillsCard";
 import { FinancialFlow } from "@/components/financial-flow/FinancialFlow";
 import { FinancialCalendar } from "@/components/dashboard/FinancialCalendar";
-import { eventsFromTransactions, localDateKey, selectedDayForMonth, validMonth } from "@/components/dashboard/financial-calendar-model";
+import { eventsFromTransactions, localDateKey, mergeCalendarEvents, predictedBillEvents, selectedDayForMonth, validMonth } from "@/components/dashboard/financial-calendar-model";
 import { financialCalendarCopy } from "@/i18n/financial-calendar-copy";
 
 const idlePeriod = { status: "idle" as const };
@@ -97,7 +97,8 @@ export default function DashboardPage() {
     }
   }, [calendarView, calendarRange, calendarPeriod.status, getTransactionPeriodState, ensureTransactionPeriod]);
   const calendarCoverage = useMemo(() => getDashboardPeriodCoverage(calendarPeriod, calendarRange), [calendarPeriod, calendarRange]);
-  const calendarEvents = useMemo(() => calendarCoverage.rows === null ? null : eventsFromTransactions(calendarCoverage.rows), [calendarCoverage.rows]);
+  const predictedEvents = useMemo(() => resourceStatuses.transactions.status === "ready" ? predictedBillEvents(transactions, localDateKey(now)) : [], [resourceStatuses.transactions.status, transactions, now]);
+  const calendarEvents = useMemo(() => calendarCoverage.rows === null ? null : mergeCalendarEvents(eventsFromTransactions(calendarCoverage.rows), predictedEvents), [calendarCoverage.rows, predictedEvents]);
   function changeMonth(value: string) {
     if (!validMonth(value) || !dashboardFinancialRange(value)) return;
     setMonth(value);
