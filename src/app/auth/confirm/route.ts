@@ -20,8 +20,13 @@ export async function GET(request: NextRequest) {
     );
 
     if (!error) {
-      redirectTo.pathname = "/dashboard";
-
+      const next = searchParams.get("next");
+      if (next === "/auth?mode=reset-password") {
+        redirectTo.pathname = "/auth";
+        redirectTo.searchParams.set("mode", "reset-password");
+      } else {
+        redirectTo.pathname = "/dashboard";
+      }
       return NextResponse.redirect(redirectTo);
     }
   }

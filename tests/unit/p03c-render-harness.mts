@@ -60,7 +60,7 @@ export function p03cHarness(options: { now?: Date; theme?: "light" | "dark" } = 
       if (id === "react-dom") return { createPortal: (children: any) => children };
       if (id.endsWith(".css")) return { __esModule: true, default: new Proxy({}, { get: (_, key) => key }) };
       if (id === "next/image" || id === "next/link") return { __esModule: true, default: "span" };
-      if (id === "next/navigation") return { useSearchParams: () => new URLSearchParams("month=2026-09"), useRouter: () => ({ back() {} }) };
+      if (id === "next/navigation") return { useSearchParams: () => new URLSearchParams("month=2026-09"), usePathname: () => "/dashboard", useRouter: () => ({ back() {} }) };
       if (id.endsWith("/AccountProfileProvider")) return { useAccountProfile: () => ({ account }) };
       if (id === "@/app/settings/actions") return { markWelcomeSeen: async () => { calls.push("markWelcomeSeen"); } };
       if (id.endsWith("/FinanceDataProvider")) return { useFinanceData: () => data };

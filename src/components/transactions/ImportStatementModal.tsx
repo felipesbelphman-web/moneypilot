@@ -10,12 +10,13 @@ import { validateImportedDraft, type ImportedTransactionDraft } from "./csv-impo
 import type { Transaction, TransactionType, LegacyTransactionCreateInput } from "./transaction-model";
 import { parseCsvEditableAmountText } from "@/lib/domain/financial-input-adapters";
 import { analyseCsvFile } from "./csv-analysis";
+import { analysePdfFile } from "./pdf-statement";
 import styles from "./ImportStatementModal.module.css";
 
 import { areFinanceResourcesReady, type FinanceResourceStatuses } from "@/lib/persistence/finance-resource-status";
 import { transactionAvailabilityCopy } from "./transactions-view-state";
 
-const MAX_CSV_SIZE = 5 * 1024 * 1024;
+const MAX_STATEMENT_SIZE = 10 * 1024 * 1024;
 
 function normalizeImportedDescription(value: string) {
   return value.trim().toLocaleLowerCase().replace(/\s+/g, " ");
@@ -121,7 +122,9 @@ export function ImportStatementModal({ existingTransactions, resourceStatuses, o
     setDrafts([]);
     setReviewPage(0);
     if (!selected) return;
-    if (!selected.name.toLowerCase().endsWith(".csv") || (selected.type && selected.type !== "text/csv" && selected.type !== "application/vnd.ms-excel")) {
+    const isPdf = selected.name.toLowerCase().endsWith(".pdf") || selected.type === "application/pdf";
+    const isCsv = selected.name.toLowerCase().endsWith(".csv") || selected.type === "text/csv" || selected.type === "application/vnd.ms-excel";
+    if (!isPdf && !isCsv) {
       setError(csvText.invalid);
       return;
     }
@@ -129,7 +132,7 @@ export function ImportStatementModal({ existingTransactions, resourceStatuses, o
       setError(csvText.empty);
       return;
     }
-    if (selected.size > MAX_CSV_SIZE) {
+    if (selected.size > MAX_STATEMENT_SIZE) {
       setError(csvText.large);
       return;
     }
@@ -140,7 +143,7 @@ export function ImportStatementModal({ existingTransactions, resourceStatuses, o
     analysisRef.current?.abort();
     analysisRef.current = controller;
     try {
-      const parsed = await analyseCsvFile(selected, controller.signal, setAnalysisStep);
+      const parsed = isPdf ? await analysePdfFile(selected, controller.signal, setAnalysisStep) : await analyseCsvFile(selected, controller.signal, setAnalysisStep);
       if (controller.signal.aborted) return;
       setDetectedLines(parsed.length);
       setDrafts(parsed);
@@ -228,12 +231,12 @@ export function ImportStatementModal({ existingTransactions, resourceStatuses, o
       {!historyReady && stage !== "success" && <p role={historyStatus.status === "loading" ? "status" : "alert"} className={styles.notice}>{historyMessage}</p>}
       {error && <p role="alert" className={styles.error}>{error}</p>}
       {stage === "select" && <>
-        <input ref={inputRef} type="file" accept=".csv,text/csv" onChange={(event) => void selectFile(event.target.files?.[0])} hidden />
+        <input ref={inputRef} type="file" accept=".csv,.pdf,text/csv,application/pdf" onChange={(event) => void selectFile(event.target.files?.[0])} hidden />
         <button type="button" className={styles.drop} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; }} onDrop={(event) => { event.preventDefault(); void selectFile(event.dataTransfer.files[0]); }} onClick={() => inputRef.current?.click()}><Image src="/moneypilot/transactions/import/document.svg" width={32} height={32} alt="" /><strong>{labels.drop}</strong><span>{labels.browse}</span><small>{labels.limit}</small></button>
         <div className={styles.notice}><Image src="/moneypilot/transactions/import/shield.svg" width={22} height={22} alt="" /><div><strong>{analysisCopy.localTitle}</strong><p>{copy.privacy}</p></div></div>
       </>}
       {stage === "analysing" && <>
-        <div className={styles.file}><Image src="/moneypilot/transactions/import/document.svg" width={30} height={30} alt="" /><div><strong>{file?.name}</strong><p>CSV · {file ? (file.size / 1024).toFixed(1) : 0} KB{detectedLines !== null && ` · ${detectedLines} ${analysisCopy.lines}`}</p></div><span>{analysisCopy.analyzing}</span></div>
+        <div className={styles.file}><Image src="/moneypilot/transactions/import/document.svg" width={30} height={30} alt="" /><div><strong>{file?.name}</strong><p>{file?.name.toLowerCase().endsWith(".pdf") ? "PDF" : "CSV"} · {file ? (file.size / 1024).toFixed(1) : 0} KB{detectedLines !== null && ` · ${detectedLines} ${analysisCopy.lines}`}</p></div><span>{analysisCopy.analyzing}</span></div>
         <p role="status">{Math.round(analysisStep / 5 * 100)}% {analysisCopy.progress}</p><progress aria-label={analysisCopy.title} max={5} value={analysisStep} />
         <ol className={styles.analysis}>{analysisCopy.steps.map((label, index) => <li key={label}>{index < analysisStep ? <IconCircleCheck size={16} className={styles.income} /> : index === analysisStep ? <IconLoader2 size={16} className={styles.spinner} /> : <span className={styles.waiting} />}<span>{label}</span><small>{index < analysisStep ? analysisCopy.done : index === analysisStep ? analysisCopy.processing : analysisCopy.waiting}</small></li>)}</ol>
         <div className={styles.notice}><Image src="/moneypilot/transactions/import/shield.svg" width={22} height={22} alt="" /><div><strong>{analysisCopy.localTitle}</strong><p>{analysisCopy.localText}</p></div></div>

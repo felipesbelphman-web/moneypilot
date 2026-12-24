@@ -4,6 +4,8 @@ import { useCurrency } from "@/components/CurrencyProvider";
 
 
 import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFinanceData } from "@/components/FinanceDataProvider";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -42,6 +44,8 @@ const dashboardHeadings = {
 
 export default function DashboardPage() {
   const { language } = useLanguage();
+  const pathname = usePathname();
+  const importHref = pathname.startsWith("/demo") ? "/demo/transactions?import=1" : "/transactions?import=1";
 
   const { account } = useAccountProfile();
 
@@ -140,7 +144,7 @@ export default function DashboardPage() {
             </div>
 
             <div className="dashboard-header__controls">
-              {calendarView ? <button type="button" className="dashboard-cta-button" onClick={() => setCalendarView(false)}>{calendarCopy.back}</button> : <button type="button" className="dashboard-cta-button">Manual + CSV</button>}
+              {calendarView ? <button type="button" className="dashboard-cta-button" onClick={() => setCalendarView(false)}>{calendarCopy.back}</button> : <Link href={importHref} className="dashboard-cta-button">Manual + CSV/PDF</Link>}
               <DashboardMonthSelector
                 language={language}
                 month={month}
@@ -191,7 +195,7 @@ export default function DashboardPage() {
               <div className="dashboard-secondary-row">
                 <GoalsStatusCard title={dashboardHeadings[language][1]} goal={financialView.primaryGoal} availability={financialView.goalsStatus} plansStatus={financialView.plansStatus} planReviewStatus={financialView.planReviewStatus} currentMonth={currentMonth} showValues={showFinancialValues} />
                 <NextBestActionCard action={financialView.action} availability={financialView.recommendationStatus} month={month} currentMonth={currentMonth} />
-                <UpcomingBillsCard />
+                <UpcomingBillsCard transactions={transactions} />
                 <MonthlyStatusCard presentation="verdict" title={dashboardHeadings[language][2]} month={month} currentMonth={currentMonth} status={financialView.monthlyStatus} projection={financialView.projection} availability={financialView.projectionStatus} showValues={showFinancialValues} />
               </div>
             </>

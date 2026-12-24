@@ -14,6 +14,6 @@ test("statements route launches the real reviewed CSV import flow", () => {
 test("statements route describes local review, atomic persistence and explicit PDF status", () => {
   assert.match(statements, /parsed locally/);
   assert.match(statements, /Atomic account import/);
-  assert.match(statements, /PDF support is the next statement format planned/);
+  assert.match(statements, /PDF statements are read locally in your browser/);
   assert.doesNotMatch(statements, /PDF statement import is not available yet/);
 });

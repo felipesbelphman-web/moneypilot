@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { translations } from "@/i18n/translations";
 import { ThemeLogo } from "@/components/ThemeLogo";
-import { signIn, signUp } from "@/app/auth/actions";
+import { requestPasswordReset, signIn, signUp, updatePassword } from "@/app/auth/actions";
 
 type MoneyPilotMobileAuthProps = {
   isLogin?: boolean;
@@ -196,7 +196,7 @@ const passwordStrength =
                     <section className="flex w-[440px] items-center justify-center bg-[#fcfdfd] px-6 py-12">
                     {isResetPassword ? (
                         /* Card / Criar nova senha */
-                        <div className="flex h-[690px] w-[392px] flex-col justify-between rounded-[22px] border-2 border-[var(--brand-secondary)] bg-white p-10 shadow-[0_8px_24px_rgba(0,18,26,0.08)]">
+                        <form action={updatePassword} className="flex h-[690px] w-[392px] flex-col justify-between rounded-[22px] border-2 border-[var(--brand-secondary)] bg-white p-10 shadow-[0_8px_24px_rgba(0,18,26,0.08)]">
                             {/* Eyebrow */}
                             <div className="flex items-center gap-3">
                               <Image
@@ -245,6 +245,10 @@ const passwordStrength =
                             <div className="relative">
                                 <input
                                 id="mobile-new-password"
+                                name="password"
+                                required
+                                minLength={8}
+                                autoComplete="new-password"
                                 type={showNewPassword ? "text" : "password"}
                                 value={newPassword}
                                 onChange={(event) => setNewPassword(event.target.value)}
@@ -337,6 +341,10 @@ const passwordStrength =
                             <div className="relative">
                                 <input
                                 id="mobile-confirm-password"
+                                name="confirmPassword"
+                                required
+                                minLength={8}
+                                autoComplete="new-password"
                                 type={showConfirmPassword ? "text" : "password"}
                                 placeholder={t.auth.passwordPlaceholder}
                                 className="h-12 w-full rounded-lg border border-[var(--border-default)] px-4 pr-12 text-[14px] outline-none placeholder:text-[var(--text-tertiary)]"
@@ -366,7 +374,7 @@ const passwordStrength =
 
                             {/* Redefinir senha */}
                             <button
-                            type="button"
+                            type="submit"
                             className="flex h-12 w-full shrink-0 items-center justify-center rounded-lg bg-[var(--brand-primary)] text-[14px] font-semibold leading-5 text-white"
                             >
                             {t.auth.resetPassword}
@@ -388,7 +396,7 @@ const passwordStrength =
 
                               <span>{t.auth.backToLogin}</span>
                             </button>
-                        </div>
+                        </form>
                         ) : isVerifyEmail ? (
                         /* Card / Verifique seu e-mail */
                         <div className="flex h-[690px] w-[392px] flex-col items-start justify-between rounded-[22px] border-2 border-[var(--brand-secondary)] bg-white p-10 shadow-[0_8px_24px_rgba(0,18,26,0.08)]">
@@ -468,7 +476,7 @@ const passwordStrength =
                 </div>
                 ) : isForgotPassword ? (
           /* Card / Recuperar acesso */
-          <div className="flex h-[690px] w-[392px] flex-col justify-between rounded-[20px] border-2 border-[#005f73] bg-white p-6 shadow-[0_8px_24px_rgba(0,18,26,0.08)]">
+          <form action={requestPasswordReset} className="flex h-[690px] w-[392px] flex-col justify-between rounded-[20px] border-2 border-[#005f73] bg-white p-6 shadow-[0_8px_24px_rgba(0,18,26,0.08)]">
             {/* Eyebrow */}
             <p className="text-[12px] font-semibold leading-[17px] tracking-[0.96px] text-[#005f73]">
               {t.auth.eyebrow.recoverAccess}
@@ -506,6 +514,9 @@ const passwordStrength =
 
               <input
                 id="mobile-forgot-email"
+                name="email"
+                required
+                autoComplete="email"
                 type="email"
                 placeholder={t.auth.emailPlaceholder}
                 className="h-12 w-full rounded-lg border border-[var(--border-default)] px-4 text-[14px] font-medium outline-none placeholder:text-[var(--text-tertiary)]"
@@ -514,8 +525,7 @@ const passwordStrength =
 
             {/* Enviar recuperação */}
             <button
-            type="button"
-            onClick={onVerifyEmail}
+            type="submit"
             className="flex h-12 w-full shrink-0 items-center justify-center rounded-lg bg-[var(--brand-primary)] text-[14px] font-semibold leading-5 text-white"
             >
             {t.auth.sendRecoveryLink}
@@ -566,7 +576,7 @@ const passwordStrength =
 
               <span>{t.auth.backToLogin}</span>
             </button>
-          </div>
+          </form>
         ) : (
           /* Card Login / Criar conta atual */
           <form action={isLogin ? signIn : signUp} className="flex w-[392px] flex-col gap-5 rounded-[20px] border-[1.6px] border-[var(--brand-secondary)] bg-white px-3 py-6 shadow-[0_8px_24px_rgba(0,18,26,0.08)]">
