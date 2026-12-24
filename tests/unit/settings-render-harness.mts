@@ -23,13 +23,13 @@ export function settingsHarness(options: Options = {}) {
   const writes: PreferenceInput[] = [];
   const identityWrites: FormData[] = [];
   const urls: string[] = [], revoked: string[] = [], focusCalls: string[] = [];
-  const finance = { transactions: options.hasData ? [{}] : [], budgets: [], goals: [], budgetAdjustments: {}, goalContributionPlans: {}, accountBalanceSettings: null, investments: [], isHydrating: false, hydrationError: null, ...options.finance };
+  const finance = { transactions: options.hasData ? [{}] : [], budgets: [], goals: [], budgetAdjustments: {}, goalContributionPlans: {}, accountBalanceSettings: null, investments: [], categories: [], isHydrating: false, hydrationError: null, ...options.finance };
   let account: unknown = { email: 'test@example.com', avatarUrl: null, profile: { id: 'test', display_name: 'Test User', avatar_mode: 'initials', avatar_path: null } };
   let cursor = 0;
   const state: unknown[] = [];
   const effectState = new Map<number, { deps?: readonly unknown[]; cleanup?: () => void }>();
   let pendingEffects: (() => void)[] = [];
-  const document = { activeElement: { isConnected: true, focus: () => focusCalls.push('return') } };
+  const document = { activeElement: { isConnected: true, focus: () => focusCalls.push('return') }, createElement: () => ({ href: '', download: '', click: () => focusCalls.push('download') }) };
   const cache = new Map<string, { exports: Record<string, unknown> }>();
   function load(path: string): Record<string, unknown> {
     const file = [path, `${path}.ts`, `${path}.tsx`].find(existsSync)!;
@@ -58,7 +58,10 @@ export function settingsHarness(options: Options = {}) {
       if (id.endsWith('/actions')) return {
         updateProfilePreferences: async (input: PreferenceInput) => { writes.push(input); return options.save ? options.save(input) : input; },
         updateProfileIdentity: async (input: FormData) => { identityWrites.push(input); return { displayName: input.get('displayName'), avatarMode: input.get('avatarMode'), avatarPath: null, avatarUrl: null }; },
+        exportUserData: async () => '{"transactions":[]}',
+        changePassword: async () => ({ ok: true }),
       };
+      if (id === 'next/navigation') return { usePathname: () => '/settings' };
       if (id === 'next/image') return { __esModule: true, default: (imageProps: Record<string, unknown>) => { const clean = { ...imageProps }; delete clean.fill; delete clean.unoptimized; return React.createElement('img', clean); } };
       if (id === 'next/link') return { __esModule: true, default: (linkProps: Record<string, unknown>) => React.createElement('a', linkProps) };
       if (id.startsWith('@/')) return load(resolve('src', id.slice(2)));

@@ -1,6 +1,6 @@
 "use server";
 
-import { getCurrentAccount } from "@/lib/auth/profile";
+import { getCurrentAccount, getOptionalCurrentAccount } from "@/lib/auth/profile";
 import { createClient } from "@/lib/supabase/server";
 import type { Language } from "@/components/LanguageProvider";
 import { isCurrencyCode, isLanguage, type CurrencyCode } from "@/i18n/config";
@@ -160,4 +160,59 @@ export async function updateProfilePreferences(input: {
     locale: confirmed.locale,
     currencyCode: confirmed.currency_code,
   };
+}
+
+const EXPORT_TABLES = [
+  "transactions",
+  "budgets",
+  "budget_adjustments",
+  "goals",
+  "goal_contribution_plans",
+  "investments",
+  "categories",
+  "account_balance_settings",
+] as const;
+
+/** Full JSON export of the signed-in user's own data (RLS-scoped). */
+export async function exportUserData(): Promise<string> {
+  const account = await getCurrentAccount();
+  const supabase = await createClient();
+  const userId = account.profile.id;
+  const data: Record<string, unknown> = {
+    exportedAt: new Date().toISOString(),
+    profile: {
+      displayName: account.profile.display_name,
+      email: account.email,
+      locale: account.profile.locale,
+      currency: account.profile.currency_code,
+    },
+  };
+  for (const table of EXPORT_TABLES) {
+    const rows: unknown[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data: page, error } = await supabase
+        .from(table)
+        .select("*")
+        .eq("user_id", userId)
+        .range(from, from + 999);
+      if (error) throw new Error(`export_failed:${table}`);
+      rows.push(...(page ?? []));
+      if (!page || page.length < 1000) break;
+    }
+    data[table] = rows;
+  }
+  return JSON.stringify(data, null, 2);
+}
+
+export async function changePassword(input: {
+  password: string;
+  confirmPassword: string;
+}): Promise<{ ok: true } | { ok: false; error: "weak" | "mismatch" | "auth" | "failed" }> {
+  if (input.password.length < 8) return { ok: false, error: "weak" };
+  if (input.password !== input.confirmPassword) return { ok: false, error: "mismatch" };
+  const account = await getOptionalCurrentAccount();
+  if (!account) return { ok: false, error: "auth" };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password: input.password });
+  return error ? { ok: false, error: "failed" } : { ok: true };
 }

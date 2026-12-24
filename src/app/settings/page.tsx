@@ -3,7 +3,9 @@
 import Image from 'next/image';
 import { useState } from 'react';
 import { Save } from 'lucide-react';
-import { updateProfileIdentity } from './actions';
+import { changePassword, exportUserData, updateProfileIdentity } from './actions';
+import { usePathname } from 'next/navigation';
+import { useFinanceData } from '@/components/FinanceDataProvider';
 import { useLanguage } from '@/components/LanguageProvider';
 import { useTheme } from '@/components/ThemeProvider';
 import { useAccountProfile } from '@/components/profile/AccountProfileProvider';
@@ -29,6 +31,43 @@ export default function SettingsPage() {
   const copy = getSettingsCopy(language);
   const [notifications, setNotifications] = useState(createLocalNotifications);
   const [profileIdentityOpen, setProfileIdentityOpen] = useState(false);
+  const pathname = usePathname();
+  const finance = useFinanceData();
+  const isDemo = pathname?.startsWith('/demo') ?? false;
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportFeedback, setExportFeedback] = useState<'error' | null>(null);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordFeedback, setPasswordFeedback] = useState<'changed' | 'mismatch' | 'error' | null>(null);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+
+  async function handleExport() {
+    setIsExporting(true); setExportFeedback(null);
+    try {
+      const json = isDemo
+        ? JSON.stringify({ exportedAt: new Date().toISOString(), demo: true, transactions: finance.transactions, budgets: finance.budgets, goals: finance.goals, investments: finance.investments, categories: finance.categories }, null, 2)
+        : await exportUserData();
+      const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `moneypilot-export-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch { setExportFeedback('error'); }
+    finally { setIsExporting(false); }
+  }
+
+  async function handleChangePassword() {
+    if (password !== confirmPassword) { setPasswordFeedback('mismatch'); return; }
+    setIsChangingPassword(true); setPasswordFeedback(null);
+    try {
+      const result = await changePassword({ password, confirmPassword });
+      if (result.ok) { setPassword(''); setConfirmPassword(''); setPasswordOpen(false); setPasswordFeedback('changed'); }
+      else setPasswordFeedback(result.error === 'mismatch' ? 'mismatch' : 'error');
+    } catch { setPasswordFeedback('error'); }
+    finally { setIsChangingPassword(false); }
+  }
   const [information, setInformation] = useState<{ kind: 'delete' } | { kind: 'unavailable'; index: number } | null>(null);
   const notificationSummary = copy.notificationSummary.replace('{count}', new Intl.NumberFormat(languageLocales[language]).format(Object.values(notifications).filter(Boolean).length));
 
@@ -50,9 +89,18 @@ export default function SettingsPage() {
     <SettingsSummary copy={copy} currency={preferences.selectedCurrency} language={language} selectedLanguage={preferences.selectedLanguage} theme={theme} notificationSummary={notificationSummary} />
     <div className="settings-columns">
       <div className="settings-column"><SettingsPreferences copy={copy} language={language} currency={preferences.selectedCurrency} selectedLanguage={preferences.selectedLanguage} theme={theme} currencyDisabled={preferences.currencyDisabled} financialDataExists={preferences.financialDataExists} isSaving={preferences.isSaving} onCurrencyChange={preferences.changeCurrency} onLanguageChange={preferences.changeLanguage} onThemeChange={setTheme} /><SettingsBackground copy={copy} /><SettingsDangerZone copy={copy} onOpen={() => setInformation({ kind: 'delete' })} /></div>
-      <div className="settings-column"><SettingsNotifications copy={copy} values={notifications} onToggle={id => setNotifications(current => ({ ...current, [id]: !current[id] }))} /><SettingsSecurity copy={copy} onUnavailable={index => setInformation({ kind: 'unavailable', index })} /><SettingsSupport copy={copy} /></div>
+      <div className="settings-column"><SettingsNotifications copy={copy} values={notifications} onToggle={id => setNotifications(current => ({ ...current, [id]: !current[id] }))} /><SettingsSecurity copy={copy} isExporting={isExporting} onExport={() => void handleExport()} onChangePassword={() => isDemo ? setInformation({ kind: 'unavailable', index: 2 }) : setPasswordOpen(true)} /><SettingsSupport copy={copy} /></div>
     </div>
     {information && <SettingsDialog label={copy.comingSoon} onClose={() => setInformation(null)}><h2>{copy.comingSoon}</h2><p>{information.kind === 'delete' ? copy.deleteUnavailable : copy.unavailableDescription.replace('{feature}', copy.securityItems[information.index])}</p><button type="button" className="settings-primary" onClick={() => setInformation(null)}>{copy.close}</button></SettingsDialog>}
+{exportFeedback === 'error' && <p role="alert">{copy.exportError}</p>}
+    {passwordFeedback === 'changed' && <p role="status">{copy.passwordChanged}</p>}
+    {passwordOpen && <SettingsDialog label={copy.securityItems[2]} onClose={() => setPasswordOpen(false)}><h2>{copy.securityItems[2]}</h2>
+      <label>{copy.newPassword}<input type="password" autoComplete="new-password" minLength={8} value={password} onChange={event => setPassword(event.target.value)} className="settings-password-input" /></label>
+      <label>{copy.confirmPassword}<input type="password" autoComplete="new-password" minLength={8} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} className="settings-password-input" /></label>
+      {passwordFeedback === 'mismatch' && <p role="alert">{copy.passwordMismatch}</p>}
+      {passwordFeedback === 'error' && <p role="alert">{copy.passwordError}</p>}
+      <div className="settings-dialog-actions"><button type="button" className="settings-secondary" onClick={() => setPasswordOpen(false)}>{copy.cancel}</button><button type="button" className="settings-primary" disabled={isChangingPassword || password.length < 8} aria-busy={isChangingPassword} onClick={() => void handleChangePassword()}>{copy.changeAction}</button></div>
+    </SettingsDialog>}
     {profileIdentityOpen && <ProfileIdentityModal open displayName={account?.profile.display_name ?? ''} email={account?.email ?? ''} avatarMode={account?.profile.avatar_mode ?? 'initials'} avatarPath={account?.profile.avatar_path ?? null} avatarUrl={account?.avatarUrl ?? null} onClose={() => setProfileIdentityOpen(false)} onSave={saveProfileIdentity} />}
   </div>;
 }

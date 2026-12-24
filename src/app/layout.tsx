@@ -37,9 +37,26 @@ const robotoMono = Roboto_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "MoneyPilot",
+  metadataBase: new URL("https://moneypilot-beige.vercel.app"),
+  title: "MoneyPilot — Understand your money, plan your goals",
   description:
-    "Understand your money, plan your goals and make better financial decisions.",
+    "Import your bank statement (CSV/PDF, read locally in your browser), see where your salary goes and plan trips, car and home goals. No bank login required.",
+  openGraph: {
+    title: "MoneyPilot",
+    description:
+      "Understand your money, plan your goals and make better financial decisions. Try the live demo — no account needed.",
+    url: "/",
+    siteName: "MoneyPilot",
+    type: "website",
+    images: [{ url: "/moneypilot/auth-login-bg.jpg", alt: "MoneyPilot" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "MoneyPilot",
+    description:
+      "Understand your money, plan your goals and make better financial decisions.",
+    images: ["/moneypilot/auth-login-bg.jpg"],
+  },
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
