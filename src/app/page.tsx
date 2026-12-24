@@ -106,12 +106,20 @@ const benefitIcons = [
               </Link>
             </div>
 
-          <Link
-            href="/auth?mode=login"
-            className="mt-[30px] w-fit text-xs font-medium !text-[#3b82f6] hover:underline"
-          >
+          <div className="mt-[30px] flex items-center gap-5">
+            <Link
+              href="/demo"
+              className="w-fit rounded-full border border-[#3b82f6] px-4 py-2 text-sm font-semibold !text-[#3b82f6] hover:bg-[#eff6ff]"
+            >
+              Try the live demo — no account needed
+            </Link>
+            <Link
+              href="/auth?mode=login"
+              className="w-fit text-xs font-medium !text-[#3b82f6] hover:underline"
+            >
               {t.hero.alreadyHaveAccount} {t.hero.login}
-          </Link>
+            </Link>
+          </div>
 
           {/* Benefícios */}
           <div className="mt-[30px] grid w-full max-w-[716px] grid-cols-3 gap-[14px]">

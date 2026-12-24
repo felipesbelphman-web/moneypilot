@@ -426,6 +426,14 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
   ), [categoryRepository, runMutation]);
 
   useEffect(() => {
+    if (typeof window !== "undefined" && window.location.pathname.startsWith("/demo")) {
+      // Public demo: fictional local data only, never touch Supabase.
+      queueMicrotask(() => {
+        updateResourceStatuses(createFinanceResourceStatuses);
+        setIsHydrating(false);
+      });
+      return;
+    }
     let active = true;
     const activeMutationKeys = activeMutationKeysRef.current;
     let authGeneration = 0;

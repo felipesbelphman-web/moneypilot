@@ -18,7 +18,7 @@ declare module "node:module" {
   }): void;
 }
 
-const projectRoot = pathToFileURL(`${process.cwd()}\\`).href;
+const projectRoot = pathToFileURL(`${process.cwd()}/`).href;
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier.startsWith("@/")) return nextResolve(new URL(`./src/${specifier.slice(2)}.ts`, projectRoot).href, context);

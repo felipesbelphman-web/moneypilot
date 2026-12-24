@@ -40,6 +40,13 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (typeof window !== "undefined" && window.location.pathname.startsWith("/demo")) {
+      queueMicrotask(() => {
+        setCurrency("EUR");
+        setIsCurrencyHydrating(false);
+      });
+      return;
+    }
     const supabase = createClient();
     const repository = new ProfileRepository(supabase);
     let active = true;

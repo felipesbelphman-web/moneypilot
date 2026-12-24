@@ -7,6 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "npm run test:unit",
+    "check": "npm run lint && npm run typecheck && npm run test",
     "test:unit": "node --experimental-strip-types --test \"tests/unit/*.test.mts\"",
     "test:rls": "node --env-file-if-exists=.env.local --env-file-if-exists=.env.test.local --experimental-strip-types tests/integration/rls/run.mjs",
     "test:rls:categories": "node --env-file-if-exists=.env.local --env-file-if-exists=.env.test.local --experimental-strip-types tests/integration/rls/run-category-transactions.mjs"

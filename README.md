@@ -1,17 +1,67 @@
 # MoneyPilot
 
-## An AI-Assisted Financial Management Platform
+**Personal finance, made clear.** A responsive web app that helps people understand their spending, manage budgets and goals, and turn financial data into practical next steps.
 
-MoneyPilot is a personal finance platform designed to help people understand their spending, organize their financial life, and create practical plans for goals such as buying a home, traveling, studying, getting married, or starting a family.
+[![CI](https://github.com/felipesbelphman-web/moneypilot/actions/workflows/ci.yml/badge.svg)](https://github.com/felipesbelphman-web/moneypilot/actions/workflows/ci.yml)
+![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs)
+![React](https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20RLS-3ecf8e?logo=supabase&logoColor=white)
 
-The project combines product design, financial data visualization, business intelligence, secure data management, and AI-assisted guidance in a responsive and accessible web experience.
+> **Status:** in active development. Try the public demo at `/demo` — fictional data, no account and no database. The full app is being prepared for Vercel; until it is published, run it locally with the steps below.
 
-> MoneyPilot transforms financial data into clear, actionable guidance.
+## What it does
+
+- **Dashboard** — income, expenses, balance, cash flow and spending categories at a glance
+- **Transactions** — searchable history, categories and CSV import with review before saving
+- **Budgets & goals** — category limits, planned vs. actual spending and savings-goal progress
+- **Secure by design** — Supabase authentication and Row Level Security so each user only reaches their own data
+- **Day & Night themes**, multi-currency formatting and a multilingual interface
+- **Tested** — 1,069 unit tests for the financial domain plus remote RLS integration tests
+
+## Tech stack
+
+Next.js (App Router) · React · TypeScript · Tailwind CSS · Supabase (Postgres, Auth, RLS) · Recharts/ApexCharts · ESLint
+
+## Quick Start
+
+Requirements: Node.js 22+ and a Supabase project.
+
+```bash
+git clone https://github.com/felipesbelphman-web/moneypilot.git
+cd moneypilot
+npm ci
+cp .env.test.example .env.local   # then fill in your Supabase values
+npm run dev
+```
+
+Open http://localhost:3000. The app needs `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local`; never commit real credentials.
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Start the development server |
+| `npm run build` | Production build |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | Generate Next.js route types, then TypeScript check |
+| `npm test` | Unit test suite |
+| `npm run check` | Lint + typecheck + unit tests (same checks as CI) |
+| `npm run test:rls` | Remote Supabase RLS integration tests (needs test credentials) |
+
+## Author
+
+Designed and built by **Felipe S. Belphman** — Junior Front-End Developer & Web Designer based in Dublin, Ireland.
+[GitHub](https://github.com/felipesbelphman-web) · [Portfolio](https://felipesbelphman-web.github.io/portfolio-felipe-belphman/)
+
+> MoneyPilot is a personal/educational project. It does not provide regulated financial, investment, tax or legal advice.
 
 ---
 
 ## Table of Contents
 
+* [Quick Start](#quick-start)
+* [Scripts](#scripts)
 * [Project Overview](#project-overview)
 * [The Problem](#the-problem)
 * [The Solution](#the-solution)
