@@ -22,6 +22,9 @@ import { SettingsBackground } from '@/components/settings/SettingsBackground';
 import { SettingsDangerZone, SettingsSecurity, SettingsSupport } from '@/components/settings/SettingsAccountSections';
 import { SettingsDialog } from '@/components/settings/SettingsDialog';
 import { planLegacyCategoryRepair } from '@/components/transactions/import-planning';
+import { planBalanceReconciliation } from '@/lib/domain/balance-reconciliation';
+import { parseCsvAmountText } from '@/lib/domain/financial-input-adapters';
+import { useCurrency } from '@/components/CurrencyProvider';
 import { areFinanceResourcesReady } from '@/lib/persistence/finance-resource-status';
 import './settings.css';
 
@@ -48,6 +51,39 @@ export default function SettingsPage() {
   const repairCount = finance.resourceStatuses && areFinanceResourcesReady(finance.resourceStatuses, ['transactions', 'categories'])
     ? planLegacyCategoryRepair(finance.transactions, finance.categories).totalCount
     : 0;
+  const { formatMoney } = useCurrency();
+  const balanceReady = Boolean(finance.resourceStatuses && areFinanceResourcesReady(finance.resourceStatuses, ['transactions', 'accountBalanceSettings']));
+  const [reconcileOpen, setReconcileOpen] = useState(false);
+  const [statementBalanceText, setStatementBalanceText] = useState('');
+  const [statementDate, setStatementDate] = useState('');
+  const [isReconciling, setIsReconciling] = useState(false);
+  const [reconcileFeedback, setReconcileFeedback] = useState<'done' | 'error' | null>(null);
+  const parsedStatementBalance = statementBalanceText.trim() ? parseCsvAmountText(statementBalanceText) : null;
+  const reconcilePlan = (() => {
+    if (!reconcileOpen || parsedStatementBalance === null || !statementDate) return null;
+    try {
+      return planBalanceReconciliation({ settings: finance.accountBalanceSettings, transactions: finance.transactions, statementBalance: parsedStatementBalance, statementDate });
+    } catch { return null; }
+  })();
+
+  function openReconcile() {
+    const latestTransactionDate = finance.transactions.reduce<string | null>((latest, item) => latest === null || item.dateISO > latest ? item.dateISO : latest, null);
+    setStatementDate(latestTransactionDate ?? new Date().toISOString().slice(0, 10));
+    setStatementBalanceText('');
+    setReconcileFeedback(null);
+    setReconcileOpen(true);
+  }
+
+  async function handleReconcile() {
+    if (!reconcilePlan || isReconciling) return;
+    setIsReconciling(true); setReconcileFeedback(null);
+    try {
+      await finance.saveAccountBalanceSettings(reconcilePlan.nextSettings);
+      setReconcileOpen(false);
+      setReconcileFeedback('done');
+    } catch { setReconcileFeedback('error'); }
+    finally { setIsReconciling(false); }
+  }
 
   async function handleRepair() {
     if (isRepairing) return;
@@ -106,12 +142,27 @@ export default function SettingsPage() {
     <SettingsSummary copy={copy} currency={preferences.selectedCurrency} language={language} selectedLanguage={preferences.selectedLanguage} theme={theme} notificationSummary={notificationSummary} />
     <div className="settings-columns">
       <div className="settings-column"><SettingsPreferences copy={copy} language={language} currency={preferences.selectedCurrency} selectedLanguage={preferences.selectedLanguage} theme={theme} currencyDisabled={preferences.currencyDisabled} financialDataExists={preferences.financialDataExists} isSaving={preferences.isSaving} onCurrencyChange={preferences.changeCurrency} onLanguageChange={preferences.changeLanguage} onThemeChange={setTheme} /><SettingsBackground copy={copy} /><SettingsDangerZone copy={copy} onOpen={() => setInformation({ kind: 'delete' })} /></div>
-      <div className="settings-column"><SettingsNotifications copy={copy} values={notifications} onToggle={id => setNotifications(current => ({ ...current, [id]: !current[id] }))} /><SettingsSecurity copy={copy} isExporting={isExporting} onExport={() => void handleExport()} onChangePassword={() => isDemo ? setInformation({ kind: 'unavailable', index: 2 }) : setPasswordOpen(true)} repairCount={repairCount} isRepairing={isRepairing} onRepair={() => void handleRepair()} /><SettingsSupport copy={copy} /></div>
+      <div className="settings-column"><SettingsNotifications copy={copy} values={notifications} onToggle={id => setNotifications(current => ({ ...current, [id]: !current[id] }))} /><SettingsSecurity copy={copy} isExporting={isExporting} onExport={() => void handleExport()} onChangePassword={() => isDemo ? setInformation({ kind: 'unavailable', index: 2 }) : setPasswordOpen(true)} repairCount={repairCount} isRepairing={isRepairing} onRepair={() => void handleRepair()} onReconcile={balanceReady ? openReconcile : undefined} /><SettingsSupport copy={copy} /></div>
     </div>
     {information && <SettingsDialog label={copy.comingSoon} onClose={() => setInformation(null)}><h2>{copy.comingSoon}</h2><p>{information.kind === 'delete' ? copy.deleteUnavailable : copy.unavailableDescription.replace('{feature}', copy.securityItems[information.index])}</p><button type="button" className="settings-primary" onClick={() => setInformation(null)}>{copy.close}</button></SettingsDialog>}
 {exportFeedback === 'error' && <p role="alert">{copy.exportError}</p>}
     {repairFeedback?.kind === 'done' && <p role="status">{copy.repairDone.replace('{count}', String(repairFeedback.count))}</p>}
     {repairFeedback?.kind === 'error' && <p role="alert">{copy.repairError}</p>}
+    {reconcileFeedback === 'done' && <p role="status">{copy.reconcileDone}</p>}
+    {reconcileFeedback === 'error' && <p role="alert">{copy.reconcileError}</p>}
+    {reconcileOpen && <SettingsDialog label={copy.reconcileTitle} onClose={() => setReconcileOpen(false)}><h2>{copy.reconcileTitle}</h2>
+      <p>{copy.reconcileDescription}</p>
+      <label>{copy.statementBalance}<input inputMode="decimal" autoComplete="off" value={statementBalanceText} onChange={event => setStatementBalanceText(event.target.value)} className="settings-password-input" placeholder="0,00" /></label>
+      <label>{copy.statementDate}<input type="date" value={statementDate} onChange={event => setStatementDate(event.target.value)} className="settings-password-input" /></label>
+      {reconcilePlan && <div aria-live="polite">
+        <p>{copy.appBalanceAtDate}: <strong>{reconcilePlan.appBalanceAtStatementDate === null ? copy.balanceNotSet : formatMoney(reconcilePlan.appBalanceAtStatementDate)}</strong></p>
+        {reconcilePlan.difference !== null && <p>{copy.balanceDifference}: <strong>{formatMoney(reconcilePlan.difference)}</strong></p>}
+        {reconcilePlan.difference === 0
+          ? <p role="status">{copy.reconcileAlready}</p>
+          : reconcilePlan.resultingCurrentBalance !== null && <p>{copy.resultingBalance}: <strong>{formatMoney(reconcilePlan.resultingCurrentBalance)}</strong></p>}
+      </div>}
+      <div className="settings-dialog-actions"><button type="button" className="settings-secondary" onClick={() => setReconcileOpen(false)}>{copy.cancel}</button><button type="button" className="settings-primary" disabled={!reconcilePlan || reconcilePlan.difference === 0 || isReconciling} aria-busy={isReconciling} onClick={() => void handleReconcile()}>{isReconciling ? copy.reconciling : copy.reconcileApply}</button></div>
+    </SettingsDialog>}
     {passwordFeedback === 'changed' && <p role="status">{copy.passwordChanged}</p>}
     {passwordOpen && <SettingsDialog label={copy.securityItems[2]} onClose={() => setPasswordOpen(false)}><h2>{copy.securityItems[2]}</h2>
       <label>{copy.newPassword}<input type="password" autoComplete="new-password" minLength={8} value={password} onChange={event => setPassword(event.target.value)} className="settings-password-input" /></label>
