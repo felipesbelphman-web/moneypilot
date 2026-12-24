@@ -21,6 +21,8 @@ import { SettingsNotifications } from '@/components/settings/SettingsNotificatio
 import { SettingsBackground } from '@/components/settings/SettingsBackground';
 import { SettingsDangerZone, SettingsSecurity, SettingsSupport } from '@/components/settings/SettingsAccountSections';
 import { SettingsDialog } from '@/components/settings/SettingsDialog';
+import { planLegacyCategoryRepair } from '@/components/transactions/import-planning';
+import { areFinanceResourcesReady } from '@/lib/persistence/finance-resource-status';
 import './settings.css';
 
 export default function SettingsPage() {
@@ -41,6 +43,21 @@ export default function SettingsPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordFeedback, setPasswordFeedback] = useState<'changed' | 'mismatch' | 'error' | null>(null);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [isRepairing, setIsRepairing] = useState(false);
+  const [repairFeedback, setRepairFeedback] = useState<{ kind: 'done'; count: number } | { kind: 'error' } | null>(null);
+  const repairCount = finance.resourceStatuses && areFinanceResourcesReady(finance.resourceStatuses, ['transactions', 'categories'])
+    ? planLegacyCategoryRepair(finance.transactions, finance.categories).totalCount
+    : 0;
+
+  async function handleRepair() {
+    if (isRepairing) return;
+    setIsRepairing(true); setRepairFeedback(null);
+    try {
+      const result = await finance.repairLegacyTransactionCategories();
+      setRepairFeedback({ kind: 'done', count: result.linkedCount });
+    } catch { setRepairFeedback({ kind: 'error' }); }
+    finally { setIsRepairing(false); }
+  }
 
   async function handleExport() {
     setIsExporting(true); setExportFeedback(null);
@@ -89,10 +106,12 @@ export default function SettingsPage() {
     <SettingsSummary copy={copy} currency={preferences.selectedCurrency} language={language} selectedLanguage={preferences.selectedLanguage} theme={theme} notificationSummary={notificationSummary} />
     <div className="settings-columns">
       <div className="settings-column"><SettingsPreferences copy={copy} language={language} currency={preferences.selectedCurrency} selectedLanguage={preferences.selectedLanguage} theme={theme} currencyDisabled={preferences.currencyDisabled} financialDataExists={preferences.financialDataExists} isSaving={preferences.isSaving} onCurrencyChange={preferences.changeCurrency} onLanguageChange={preferences.changeLanguage} onThemeChange={setTheme} /><SettingsBackground copy={copy} /><SettingsDangerZone copy={copy} onOpen={() => setInformation({ kind: 'delete' })} /></div>
-      <div className="settings-column"><SettingsNotifications copy={copy} values={notifications} onToggle={id => setNotifications(current => ({ ...current, [id]: !current[id] }))} /><SettingsSecurity copy={copy} isExporting={isExporting} onExport={() => void handleExport()} onChangePassword={() => isDemo ? setInformation({ kind: 'unavailable', index: 2 }) : setPasswordOpen(true)} /><SettingsSupport copy={copy} /></div>
+      <div className="settings-column"><SettingsNotifications copy={copy} values={notifications} onToggle={id => setNotifications(current => ({ ...current, [id]: !current[id] }))} /><SettingsSecurity copy={copy} isExporting={isExporting} onExport={() => void handleExport()} onChangePassword={() => isDemo ? setInformation({ kind: 'unavailable', index: 2 }) : setPasswordOpen(true)} repairCount={repairCount} isRepairing={isRepairing} onRepair={() => void handleRepair()} /><SettingsSupport copy={copy} /></div>
     </div>
     {information && <SettingsDialog label={copy.comingSoon} onClose={() => setInformation(null)}><h2>{copy.comingSoon}</h2><p>{information.kind === 'delete' ? copy.deleteUnavailable : copy.unavailableDescription.replace('{feature}', copy.securityItems[information.index])}</p><button type="button" className="settings-primary" onClick={() => setInformation(null)}>{copy.close}</button></SettingsDialog>}
 {exportFeedback === 'error' && <p role="alert">{copy.exportError}</p>}
+    {repairFeedback?.kind === 'done' && <p role="status">{copy.repairDone.replace('{count}', String(repairFeedback.count))}</p>}
+    {repairFeedback?.kind === 'error' && <p role="alert">{copy.repairError}</p>}
     {passwordFeedback === 'changed' && <p role="status">{copy.passwordChanged}</p>}
     {passwordOpen && <SettingsDialog label={copy.securityItems[2]} onClose={() => setPasswordOpen(false)}><h2>{copy.securityItems[2]}</h2>
       <label>{copy.newPassword}<input type="password" autoComplete="new-password" minLength={8} value={password} onChange={event => setPassword(event.target.value)} className="settings-password-input" /></label>

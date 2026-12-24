@@ -1,11 +1,12 @@
 import Link from 'next/link';
-import { ArrowUpRight, Download, Headphones, LockKeyhole, Tags, TriangleAlert } from 'lucide-react';
+import { ArrowUpRight, Download, Headphones, Link2, LockKeyhole, Tags, TriangleAlert } from 'lucide-react';
 import type { SettingsCopy } from '@/i18n/settings-copy';
 
-export function SettingsSecurity({ copy, isExporting, onExport, onChangePassword }: { copy: SettingsCopy; isExporting: boolean; onExport: () => void; onChangePassword: () => void }) {
+export function SettingsSecurity({ copy, isExporting, onExport, onChangePassword, repairCount = 0, isRepairing = false, onRepair }: { copy: SettingsCopy; isExporting: boolean; onExport: () => void; onChangePassword: () => void; repairCount?: number; isRepairing?: boolean; onRepair?: () => void }) {
   const rows = [
     { label: copy.securityItems[0], Icon: Download, action: <button className="settings-secondary" type="button" disabled={isExporting} aria-busy={isExporting} onClick={onExport}>{isExporting ? copy.exporting : copy.exportAction}</button> },
     { label: copy.securityItems[2], Icon: LockKeyhole, action: <button className="settings-secondary" type="button" aria-haspopup="dialog" onClick={onChangePassword}>{copy.changeAction}</button> },
+    ...(repairCount > 0 && onRepair ? [{ label: copy.repairCategories.replace('{count}', String(repairCount)), Icon: Link2, action: <button className="settings-secondary" type="button" disabled={isRepairing} aria-busy={isRepairing} onClick={onRepair}>{isRepairing ? copy.repairing : copy.repairAction}</button> }] : []),
     { label: copy.securityItems[4], Icon: Tags, action: <Link className="settings-secondary" href="/categories">{copy.open}<ArrowUpRight size={14} aria-hidden="true" /></Link> },
   ];
   return <section className="settings-card" aria-labelledby="settings-security-title"><h2 id="settings-security-title">{copy.accountSecurity}</h2>{rows.map(({ label, Icon, action }) => (

@@ -231,3 +231,63 @@ export function linkedCategoryWrite(category: Category): TransactionCategoryWrit
     legacyColor: categorySnapshotColor(category),
   };
 }
+
+export type LegacyCategoryRepairGroup = {
+  type: TransactionType;
+  /** Snapshot name as stored on the legacy rows (first seen spelling). */
+  name: string;
+  /**
+   * Exact `normalized_category_snapshot` values stored in the database.
+   * The database normalization keeps accents, unlike normalizeImportText,
+   * so bulk updates must match these values verbatim.
+   */
+  normalizedSnapshots: string[];
+  count: number;
+  plan: ImportedCategoryPlan;
+};
+
+export type LegacyCategoryRepairPlan = {
+  groups: LegacyCategoryRepairGroup[];
+  totalCount: number;
+};
+
+/**
+ * Plans the one-time repair that links legacy transactions (category name
+ * stored as text, no category_id) to real categories, reusing the same
+ * exact/alias/create/restore resolution as statement import. Rows whose
+ * snapshot means "uncategorized" are left alone: the database trigger
+ * intentionally preserves legacy snapshots, so they cannot be cleared by
+ * an update, and they already display as uncategorized.
+ */
+export function planLegacyCategoryRepair(
+  transactions: readonly Transaction[],
+  categories: readonly Category[],
+): LegacyCategoryRepairPlan {
+  const grouped = new Map<string, { type: TransactionType; name: string; normalizedSnapshots: Set<string>; count: number }>();
+  for (const transaction of transactions) {
+    if (transaction.classification.kind !== "legacy") continue;
+    const snapshotName = transaction.classification.categoryNameSnapshot;
+    if (!snapshotName.trim() || isUncategorizedName(snapshotName)) continue;
+    const key = `${transaction.type}|${normalizeImportText(snapshotName)}`;
+    const group = grouped.get(key) ?? {
+      type: transaction.type,
+      name: snapshotName.trim(),
+      normalizedSnapshots: new Set<string>(),
+      count: 0,
+    };
+    group.normalizedSnapshots.add(transaction.classification.normalizedCategorySnapshot);
+    group.count += 1;
+    grouped.set(key, group);
+  }
+
+  const requests = [...grouped.values()].map((group) => ({ name: group.name, type: group.type }));
+  const plans = planImportedCategories(requests, categories);
+  const groups = [...grouped.values()].map((group) => ({
+    type: group.type,
+    name: group.name,
+    normalizedSnapshots: [...group.normalizedSnapshots],
+    count: group.count,
+    plan: plans.get(importedCategoryPlanKey(group.name, group.type)) ?? { kind: "uncategorized" as const },
+  }));
+  return { groups, totalCount: groups.reduce((sum, group) => sum + group.count, 0) };
+}

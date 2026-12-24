@@ -172,6 +172,25 @@ export class SupabaseFinanceRepository implements FinanceRepository {
     return transactionRowToDomain(requireData(result.data, "Failed to update transaction classification"));
   }
 
+  /**
+   * Bulk-links legacy rows (category_id null) whose stored normalized
+   * snapshot matches, to a real category. The database trigger fills the
+   * snapshot name/color from the category row. Already-linked rows are
+   * never touched, so repeating the repair is safe.
+   */
+  async linkLegacyTransactions(userId: FinanceUserId, categoryId: string, type: Transaction["type"], normalizedSnapshots: readonly string[]): Promise<number> {
+    if (normalizedSnapshots.length === 0) return 0;
+    const result = await this.client.from("transactions")
+      .update({ category_id: categoryId })
+      .eq("user_id", userId)
+      .eq("type", type)
+      .is("category_id", null)
+      .in("normalized_category_snapshot", [...normalizedSnapshots])
+      .select("id");
+    throwIfSupabaseError(result.error, "Failed to link legacy transactions");
+    return result.data?.length ?? 0;
+  }
+
   async deleteTransaction(userId: FinanceUserId, transactionId: string): Promise<void> {
     const result = await this.client.from("transactions").delete().eq("user_id", userId).eq("id", transactionId).select("id").single();
     throwIfSupabaseError(result.error, "Failed to delete transaction");

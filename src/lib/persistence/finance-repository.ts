@@ -25,6 +25,7 @@ export interface FinanceRepository {
   createTransactions(userId: FinanceUserId, transactions: TransactionCreateInput[]): Promise<Transaction[]>;
   updateTransaction(userId: FinanceUserId, transaction: TransactionUpdateInput): Promise<Transaction>;
   updateTransactionClassification(userId: FinanceUserId, update: TransactionClassificationUpdate): Promise<Transaction>;
+  linkLegacyTransactions(userId: FinanceUserId, categoryId: string, type: Transaction["type"], normalizedSnapshots: readonly string[]): Promise<number>;
   deleteTransaction(userId: FinanceUserId, transactionId: string): Promise<void>;
 
   upsertBudget(userId: FinanceUserId, budget: Budget): Promise<Budget>;
