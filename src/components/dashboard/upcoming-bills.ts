@@ -30,6 +30,7 @@ export function predictUpcomingBills(
   transactions: readonly Transaction[],
   today = new Date(),
   horizonDays = 35,
+  limit = 4,
 ): UpcomingBill[] {
   const groups = new Map<string, Transaction[]>();
   for (const transaction of transactions) {
@@ -72,5 +73,5 @@ export function predictUpcomingBills(
     });
   }
 
-  return bills.sort((a, b) => a.dueDateISO.localeCompare(b.dueDateISO)).slice(0, 4);
+  return bills.sort((a, b) => a.dueDateISO.localeCompare(b.dueDateISO)).slice(0, Math.max(0, limit));
 }

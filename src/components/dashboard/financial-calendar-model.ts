@@ -1,8 +1,9 @@
 import type { Transaction } from '../transactions/transaction-model.ts';
 import { aggregateMoney } from '../../lib/domain/money-aggregation.ts';
+import { predictUpcomingBills } from './upcoming-bills.ts';
 
 export type CalendarStatus = 'paid' | 'upcoming' | 'overdue' | 'scheduled';
-export type CalendarEvent = { id: string; title: string; date: string; amount: number; settled: boolean };
+export type CalendarEvent = { id: string; title: string; date: string; amount: number; settled: boolean; estimated?: boolean };
 export function localDateKey(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
@@ -31,3 +32,33 @@ export function eventsFromTransactions(transactions: readonly Transaction[]): Ca
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
 }
 export function eventTotal(events: readonly CalendarEvent[]) { const result = aggregateMoney(events.map(e => e.amount)); return result.available ? result.value : null; }
+
+function normalizedTitle(title: string) {
+  return title.trim().toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ');
+}
+
+/**
+ * Predicted recurring bills as unsettled, explicitly estimated calendar
+ * events. These are forecasts from the user's own history (same engine as
+ * the dashboard Upcoming Bills card), never recorded ledger entries.
+ */
+export function predictedBillEvents(transactions: readonly Transaction[], today: string): CalendarEvent[] {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today) || localDateKey(civilDate(today)) !== today) return [];
+  return predictUpcomingBills(transactions, civilDate(today), 92, 24)
+    .map(bill => ({
+      id: `predicted:${bill.dueDateISO}:${normalizedTitle(bill.description)}`,
+      title: bill.description,
+      date: bill.dueDateISO,
+      amount: bill.amount,
+      settled: false,
+      estimated: true,
+    }));
+}
+
+/** Merges recorded expenses with predictions, dropping a prediction that
+ *  already materialized as a recorded expense on the same day. */
+export function mergeCalendarEvents(settled: readonly CalendarEvent[], predicted: readonly CalendarEvent[]): CalendarEvent[] {
+  const recorded = new Set(settled.map(event => `${event.date}|${event.amount.toFixed(2)}|${normalizedTitle(event.title)}`));
+  return [...settled, ...predicted.filter(event => !recorded.has(`${event.date}|${event.amount.toFixed(2)}|${normalizedTitle(event.title)}`))]
+    .sort((a, b) => a.date.localeCompare(b.date) || Number(b.settled) - Number(a.settled) || a.id.localeCompare(b.id));
+}

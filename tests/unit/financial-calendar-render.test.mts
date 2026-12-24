@@ -47,6 +47,23 @@ test('offline calendar integration renders all seven locales, selected day, real
   }
 });
 
+test('estimated upcoming bills render with due total, estimated label and honest summary heading', () => {
+  const Calendar = loadCalendar('pt');
+  const markup = renderToStaticMarkup(React.createElement(Calendar, {
+    month: '2026-09', today: '2026-09-19', selectedDay: '2026-09-19', onSelectDay: () => {},
+    events: [
+      { id: 'paid', title: 'Mercado', date: '2026-09-10', amount: 80, settled: true },
+      { id: 'predicted:2026-09-25:internet', title: 'Internet', date: '2026-09-25', amount: 35, settled: false, estimated: true },
+    ],
+  }));
+  assert.match(markup, /A vencer \(estimado\)/);
+  assert.match(markup, /Internet/);
+  assert.match(markup, /Estimado/);
+  assert.match(markup, /Resumo do mês/);
+  assert.doesNotMatch(markup, /MoneyPilot IA/);
+  assert.doesNotMatch(markup, /ainda não estão disponíveis/);
+});
+
 test('daily commitment amounts retain content width and cannot wrap beside long descriptions', () => {
   const Calendar = loadCalendar('en', value => formatMoney(value, { currency: 'EUR', language: 'en' }));
   const amounts = [32.86, 3.30, 2.40, 1015.98, 12450.00];
